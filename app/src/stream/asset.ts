@@ -68,6 +68,7 @@ export async function assetBuffer (req: IncomingShareRequest, res: Response, ass
     servedSize = endpoint.servedSize
   }
 
+  if (attachment && process.env.COMMUNITY_DB) res.locals.record?.(share, 'files')
   const url = assetFetchUrl(asset, subpath, sizeQueryParam)
   const reqHeaders = await authHeadersForAsset(asset)
   let data: globalThis.Response

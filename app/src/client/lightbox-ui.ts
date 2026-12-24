@@ -1,3 +1,4 @@
+import { translate } from '../shared/locale.js'
 // PhotoSwipe UI element registrations: back button, caption (description),
 // download button, fullscreen toggle, motion photo toggle. Each is gated by
 // config or feature detection. The info sidebar lives in `sidebar.ts`.
@@ -55,7 +56,7 @@ export function registerBackButton (lightbox: LightboxInstance) {
       name: 'back-button',
       order: 1,
       isButton: true,
-      ariaLabel: 'Back to gallery',
+      ariaLabel: translate(document.documentElement.lang)('Back to gallery'),
       html: ICON_BACK,
       onInit: (el: HTMLElement, pswp: PswpInstance) => {
         el.addEventListener('click', () => pswp.close())
@@ -107,7 +108,7 @@ export function registerDownloadButton (lightbox: LightboxInstance) {
       order: 8,
       isButton: true,
       tagName: 'a',
-      ariaLabel: 'Download',
+      ariaLabel: translate(document.documentElement.lang)('Download'),
       html: ICON_DOWNLOAD,
       onInit: (el: HTMLElement, pswp: PswpInstance) => {
         const link = el as HTMLAnchorElement

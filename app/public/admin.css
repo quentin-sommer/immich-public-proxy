@@ -1,0 +1,4 @@
+body{font:16px/1.5 system-ui;background:#f1f4f8;color:#162534;margin:auto;max-width:900px;padding:4vw}
+article{background:white;border-radius:16px;padding:18px;margin:12px 0}
+div{display:grid;grid-template-columns:35% 65%;overflow-wrap:anywhere;padding:3px}
+button{border:0;border-radius:12px;padding:12px;color:white;background:#204a62;margin:10px 8px 0 0;font:inherit;cursor:pointer}

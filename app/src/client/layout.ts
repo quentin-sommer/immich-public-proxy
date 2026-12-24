@@ -101,7 +101,7 @@ function dateLabel (key: string, mode: GroupByDateMode): string {
   // Intl.DateTimeFormat picks up the browser's locale; UTC timeZone keeps the
   // displayed date consistent with the bucket key (which is already local).
   // Day headers use Immich's timeline format ("Sat, 18 Oct 2025").
-  return new Intl.DateTimeFormat(undefined, mode === 'day'
+  return new Intl.DateTimeFormat(typeof document === 'undefined' ? undefined : document.documentElement.lang || undefined, mode === 'day'
     ? { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }
     : { month: 'long', year: 'numeric', timeZone: 'UTC' }
   ).format(new Date(Date.UTC(y, m - 1, mode === 'day' ? (d || 1) : 1)))

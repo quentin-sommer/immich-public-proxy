@@ -77,11 +77,25 @@ setInvalidRequestHandler(ippInvalidRequestHandler)
 
 const app = express()
 applyTrustProxy(app)
+app.use((req, res, next) => {
+  res.locals.lang = req.acceptsLanguages('en', 'fr') || 'en'
+  res.vary('Accept-Language')
+  next()
+})
 app.use(sessionMiddleware({ name: 'session' }))
 // For parsing the password unlock form and POSTed JSON payloads
 app.use(express.json())
 // For parsing the selective-download form POST (form-encoded body)
 app.use(express.urlencoded({ extended: false, limit: '1mb' }))
+
+if (process.env.COMMUNITY_DB) {
+  const { openStore, registerCommunity, administration } = require('./community') as typeof import('./community')
+  const db = openStore(process.env.COMMUNITY_DB)
+  registerCommunity(app, db, new URL(process.env.PUBLIC_BASE_URL || '').origin)
+  if (process.env.ADMIN_ORIGIN) {
+    administration(db, new URL(process.env.ADMIN_ORIGIN).origin).listen(Number(process.env.ADMIN_PORT || 3100))
+  }
+}
 
 /** Serve IPP's own `public` folder, then core's, at `path`. */
 function serveStatic (path: string, options: Parameters<typeof express.static>[1] = {}) {

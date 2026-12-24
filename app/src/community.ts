@@ -1,0 +1,169 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import express, { Request, Response } from 'express'
+import { isId, isKey, KeyType, decodeCookie, asyncHandler, SharedLink } from '@ipp/core'
+import { fetchShareByKey } from './immich'
+
+function reject (res: Response, code: number) { res.sendStatus(code) }
+
+const month = 30 * 86400000
+const reactions = ['❤️', '😂', '😍', '😮', '😢', '👍']
+const digest = (s: string) => createHash('sha256').update(s).digest('hex')
+const segmenter = new Intl.Segmenter()
+export function validText (text: unknown, max: number): text is string {
+  return typeof text === 'string' && !!text.trim() && text.length <= 4096 &&
+    Array.from(segmenter.segment(text.trim())).length <= max
+}
+
+export function openStore (file: string) {
+  const db = new DatabaseSync(file)
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    PRAGMA busy_timeout=3000;
+    PRAGMA secure_delete=ON;
+    BEGIN;
+    CREATE TABLE IF NOT EXISTS links(
+      id TEXT PRIMARY KEY, album TEXT, lastSeen INTEGER, removed INTEGER,
+      visits INTEGER DEFAULT 0, files INTEGER DEFAULT 0, archives INTEGER DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS visitors(
+      link TEXT REFERENCES links ON DELETE CASCADE, author TEXT, PRIMARY KEY(link,author)
+    );
+    CREATE TABLE IF NOT EXISTS posts(
+      id TEXT PRIMARY KEY, link TEXT REFERENCES links ON DELETE CASCADE, photo TEXT,
+      author TEXT, nickname TEXT, created INTEGER, kind TEXT, body TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS one_reaction ON posts(link,photo,author) WHERE kind='reaction';
+    CREATE INDEX IF NOT EXISTS thread ON posts(link,photo,created);
+    CREATE TABLE IF NOT EXISTS blocked(author TEXT PRIMARY KEY, created INTEGER);
+    CREATE TABLE IF NOT EXISTS events(created INTEGER, ip TEXT, agent TEXT, reason TEXT);
+    CREATE INDEX IF NOT EXISTS expiry ON events(created);
+    PRAGMA user_version=1;
+    COMMIT;
+  `)
+  return db
+}
+
+export function purge (db: DatabaseSync, now: number) {
+  db.prepare('DELETE FROM events WHERE created<=?').run(now - month)
+  db.prepare('DELETE FROM links WHERE removed<=?').run(now - month)
+}
+
+function visitor (req: Request, res: Response) {
+  const existing = req.headers.cookie?.match(/(?:^|; *)__Host-gallery=([a-f0-9-]{36})(?:;|$)/)?.[1]
+  const token = existing || randomUUID()
+  if (!existing) {
+    res.cookie('__Host-gallery', token, {
+      httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 365 * 86400000
+    })
+  }
+  return digest(token)
+}
+
+function event (db: DatabaseSync, req: Request, reason: string) {
+  db.prepare('INSERT INTO events VALUES(?,?,?,?)').run(Date.now(), req.ip || '', (req.get('user-agent') || '').slice(0, 256), reason)
+}
+
+export function registerCommunity (app: express.Express, db: DatabaseSync, origin: string) {
+  purge(db, Date.now())
+  const timer = setInterval(() => {
+    try { purge(db, Date.now()) } catch { console.error('Retention cleanup failed') }
+  }, 60000)
+  timer.unref()
+  app.use((req, res, next) => {
+    res.locals.record = (link: SharedLink, kind: 'visits' | 'files' | 'archives') => {
+      if (!link.id || req.method === 'HEAD' || req.headers.range) return
+      const author = visitor(req, res)
+      res.once('finish', () => {
+        if (res.statusCode !== 200 || !link.id) return
+        try {
+          db.prepare('INSERT OR IGNORE INTO links(id,album) VALUES(?,?)').run(link.id, link.album?.id || null)
+          db.prepare('UPDATE links SET ' + kind + '=' + kind + '+1, lastSeen=? WHERE id=? AND removed IS NULL').run(Date.now(), link.id)
+          if (kind === 'visits') db.prepare('INSERT OR IGNORE INTO visitors VALUES(?,?)').run(link.id, author)
+        } catch { console.error('Gallery metrics unavailable') }
+      })
+    }
+    next()
+  })
+
+  app.all('/social/:key/:id', decodeCookie, asyncHandler(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store')
+    const write = req.method === 'POST'
+    if (req.method !== 'GET' && !write) return reject(res, 405)
+    if (write && (req.get('origin') !== origin || !req.is('application/json'))) return reject(res, 403)
+    const { key, id } = req.params
+    if (!isKey(key) || !isId(id)) return reject(res, 404)
+    // Bypass the gallery cache, even on reads. Removed photos lose their threads immediately.
+    const result = await fetchShareByKey(key, req.password, KeyType.key)
+    const link = result.link
+    if (!result.valid || result.passwordRequired || !link?.id || !link.assets.some(a => a.id === id)) {
+      event(db, req, 'denied')
+      return reject(res, 404)
+    }
+    const author = visitor(req, res)
+    db.prepare('INSERT OR IGNORE INTO links(id,album) VALUES(?,?)').run(link.id, link.album?.id || null)
+    if (db.prepare('SELECT 1 FROM links WHERE id=? AND removed IS NOT NULL').get(link.id)) return reject(res, 404)
+    if (write) {
+      if (db.prepare('SELECT 1 FROM blocked WHERE author=?').get(author)) {
+        event(db, req, 'blocked')
+        return reject(res, 403)
+      }
+      const { kind, text, nickname = '', post } = req.body || {}
+      if (nickname !== '' && !validText(nickname, 32)) return reject(res, 400)
+      if (kind === 'delete') {
+        if (typeof post !== 'string') return reject(res, 400)
+        db.prepare('DELETE FROM posts WHERE id=? AND link=? AND photo=? AND author=?').run(post, link.id, id, author)
+      } else {
+        if (kind === 'reaction' ? !reactions.includes(text) : kind !== 'comment' || !validText(text, 120)) return reject(res, 400)
+        db.prepare('INSERT OR REPLACE INTO posts VALUES(?,?,?,?,?,?,?,?)')
+          .run(randomUUID(), link.id, id, author, nickname.trim(), Date.now(), kind, text.trim())
+      }
+      event(db, req, kind)
+    }
+    const rows = db.prepare('SELECT id, nickname, created, kind, body, author=? AS mine FROM posts WHERE link=? AND photo=? ORDER BY created').all(author, link.id, id)
+    res.json(rows)
+  }))
+  return () => clearInterval(timer)
+}
+
+// Run only on a separate, privately routed port. The operator proxy authenticates readers.
+export function administration (db: DatabaseSync, origin: string) {
+  const admin = express()
+  admin.disable('x-powered-by')
+  admin.use(express.json({ limit: '4kb' }))
+  admin.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    res.set('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+    if (req.hostname !== new URL(origin).hostname) return reject(res, 403)
+    next()
+  })
+  admin.get('/', (req, res) => {
+    const lang = req.acceptsLanguages('en', 'fr') || 'en'
+    res.send('<!doctype html><html lang="' + lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Gallery</title><link rel="stylesheet" href="/admin.css"><main></main><script src="/admin.js"></script></html>')
+  })
+  admin.get('/admin.js', (_req, res) => res.sendFile('admin.js', { root: 'public' }))
+  admin.get('/admin.css', (_req, res) => res.sendFile('admin.css', { root: 'public' }))
+  admin.get('/data', (_req, res) => {
+    res.json({
+      links: db.prepare('SELECT *, (SELECT count(*) FROM visitors WHERE link=links.id) AS browsers FROM links ORDER BY lastSeen DESC').all(),
+      posts: db.prepare('SELECT * FROM posts ORDER BY created DESC').all(),
+      blocked: db.prepare('SELECT * FROM blocked').all(),
+      events: db.prepare('SELECT * FROM events ORDER BY created DESC LIMIT 200').all()
+    })
+  })
+  admin.post('/moderate', (req, res) => {
+    if (req.get('origin') !== origin || !req.is('application/json')) return reject(res, 403)
+    const { action, id } = req.body || {}
+    if (typeof id !== 'string') return reject(res, 400)
+    switch (action) {
+      case 'block': db.prepare('INSERT OR IGNORE INTO blocked VALUES(?,?)').run(id, Date.now()); break
+      case 'unblock': db.prepare('DELETE FROM blocked WHERE author=?').run(id); break
+      case 'delete': db.prepare('DELETE FROM posts WHERE id=?').run(id); break
+      case 'archive': db.prepare('UPDATE links SET removed=? WHERE id=? AND removed IS NULL').run(Date.now(), id); break
+      case 'restore': db.prepare('UPDATE links SET removed=NULL WHERE id=?').run(id); break
+      default: return reject(res, 400)
+    }
+    res.sendStatus(204)
+  })
+  return admin
+}

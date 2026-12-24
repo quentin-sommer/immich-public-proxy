@@ -158,6 +158,11 @@ export async function gallery (res: Response, share: SharedLink, openItem?: numb
     const cacheTime = Math.max(0, getNumericConfigOption('ipp.gallery.cacheTime', 300))
     res.header('Cache-Control', 'public, max-age=' + cacheTime)
   }
+  if (process.env.COMMUNITY_DB) {
+    res.header('Cache-Control', 'private, no-store')
+    res.locals.record?.(share, 'visits')
+  }
+  props.lang = res.locals?.lang
   res.send(renderPage(h(Gallery, props)))
 }
 

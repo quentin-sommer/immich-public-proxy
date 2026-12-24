@@ -2,6 +2,7 @@ import { KeyType } from '../types'
 import { jsonForInlineScript } from '../utils/text'
 
 interface PasswordProps {
+  lang?: string
   shareKey: string
   /** Whether `shareKey` is a share key or a slug: the unlock checks the password with Immich. */
   keyType: KeyType
@@ -28,11 +29,11 @@ const submitScript = (unlockUrl: string) => `
       if (res.status === 200) {
         window.location.reload()
       } else if (res.status === 401) {
-        showMessage('Invalid password')
+        showMessage(document.documentElement.lang === 'fr' ? 'Mot de passe incorrect' : 'Invalid password')
         formElement.elements.password.select()
       } else if (res.status === 429) {
         const minutes = Math.max(1, Math.ceil(Number(res.headers.get('Retry-After')) / 60)) || 10
-        showMessage('Too many wrong passwords. Try again in ' + minutes + (minutes === 1 ? ' minute.' : ' minutes.'))
+        showMessage(document.documentElement.lang === 'fr' ? 'Trop de tentatives. Réessayez dans ' + minutes + ' min.' : 'Too many wrong passwords. Try again in ' + minutes + (minutes === 1 ? ' minute.' : ' minutes.'))
       }
     } catch (e) { }
   }
@@ -44,12 +45,12 @@ const submitScript = (unlockUrl: string) => `
     })
 `
 
-export function Password ({ shareKey, keyType, notifyInvalidPassword, basePath = '' }: PasswordProps) {
+export function Password ({ lang = 'en', shareKey, keyType, notifyInvalidPassword, basePath = '' }: PasswordProps) {
   return (
-    <html lang="en">
+    <html lang={lang}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
-        <title>Password required</title>
+        <title>{lang === 'fr' ? 'Mot de passe requis' : 'Password required'}</title>
         <link rel="icon" href={basePath + '/share/static/favicon.ico'} type="image/x-icon"/>
         <link type="text/css" rel="stylesheet" href={basePath + '/share/static/pico.min.css'}/>
       </head>
@@ -63,12 +64,12 @@ export function Password ({ shareKey, keyType, notifyInvalidPassword, basePath =
                 <input
                   type="password"
                   name="password"
-                  placeholder="Password"
-                  aria-label="Password"
+                  placeholder={lang === 'fr' ? 'Mot de passe' : 'Password'}
+                  aria-label={lang === 'fr' ? 'Mot de passe' : 'Password'}
                   required
                   autoFocus
                 />
-                <small id="unlock-message" hidden={!notifyInvalidPassword}>{notifyInvalidPassword ? 'Invalid password' : ''}</small>
+                <small id="unlock-message" hidden={!notifyInvalidPassword}>{notifyInvalidPassword ? (lang === 'fr' ? 'Mot de passe incorrect' : 'Invalid password') : ''}</small>
                 <input type="hidden" name="key" value={shareKey}/>
                 <input type="hidden" name="keyType" value={keyType}/>
                 <button type="submit">
@@ -78,7 +79,7 @@ export function Password ({ shareKey, keyType, notifyInvalidPassword, basePath =
                     <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
                     <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
                   </svg>
-                  Unlock
+                  {lang === 'fr' ? 'Déverrouiller' : 'Unlock'}
                 </button>
               </form>
             </div>

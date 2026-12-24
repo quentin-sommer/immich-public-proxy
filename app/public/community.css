@@ -1,0 +1,11 @@
+.gallery-actions,.gallery-sheet {color:white;background:#17191ff5;font:16px/1.4 system-ui;border:0;border-radius:20px}
+.gallery-actions {position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;padding:4px;max-width:96vw}
+.gallery-actions>div {display:flex;overflow:auto}
+.gallery-actions button,.gallery-sheet button {background:transparent;color:inherit;border:0;font:inherit;white-space:nowrap;min-height:44px;min-width:44px;cursor:pointer;border-radius:18px;padding:6px 10px}
+.gallery-actions button[aria-pressed=true],.gallery-sheet button {background:#344463}
+.gallery-sheet {box-sizing:border-box;width:min(100%,520px);margin:auto auto 0;max-height:80dvh;padding:20px 20px calc(20px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+.gallery-sheet::backdrop {background:#0009}
+.gallery-sheet article {border-top:1px solid #ffffff30;padding:14px 0}
+.gallery-sheet small {margin:0 10px;color:#bcc8dc}
+.gallery-sheet input,.gallery-sheet textarea {display:block;padding:12px;font:inherit;background:#292e38;color:white;border:1px solid #465263;border-radius:12px;width:100%;box-sizing:border-box;margin:10px 0}
+.gallery-sheet>p {font-size:13px;color:#bcc8dc}

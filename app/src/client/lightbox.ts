@@ -1,3 +1,5 @@
+import { installActions } from './actions.js'
+import { translate } from '../shared/locale.js'
 // PhotoSwipe instantiation, data-source construction, history / hash
 // navigation. Individual UI elements (caption, download, fullscreen, motion
 // photo, sidebar) live in lightbox-ui.ts and sidebar.ts.
@@ -225,7 +227,15 @@ export function initLightbox () {
     pswpModule: () => import('../../photoswipe/photoswipe.esm.js')
   }
 
-  state.lightbox = new PhotoSwipeLightbox(lightboxOptions)
+  const t = translate(document.documentElement.lang)
+  state.lightbox = new PhotoSwipeLightbox({
+    closeTitle: t('Close'),
+    nextTitle: t('Next image'),
+    prevTitle: t('Previous image'),
+    zoomTitle: t('Zoom in/out'),
+    ...lightboxOptions
+  })
+  installActions()
 
   // PhotoSwipe recreates its pswp instance (and re-fires uiRegister) on every
   // open, so the UI elements below re-register their slide refreshers each

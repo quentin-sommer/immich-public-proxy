@@ -57,6 +57,7 @@ type FetchOutcome = FetchedAsset | { failure: Failure } | null
  * already compressed.
  */
 export async function downloadAssets (res: Response, share: SharedLink, assets: Asset[]) {
+  if (process.env.COMMUNITY_DB) res.locals.record?.(share, 'archives')
   const archive = archiver('zip', { store: true })
   // Without a listener, an archiver 'error' emission would crash the process.
   archive.on('error', e => log(`Archiver error for share ${share.key}: ${e.message}`))

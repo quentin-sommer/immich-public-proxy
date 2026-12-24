@@ -15,7 +15,7 @@
     "strictNullChecks": true,
     "lib": [
       "DOM",
-      "ES2021"
+      "ES2022"
     ],
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,

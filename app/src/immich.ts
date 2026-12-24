@@ -105,6 +105,7 @@ export async function handleShareRequest (req: IncomingShareRequest, res: Respon
   // Password required - show the visitor the password page
   if (sharedLinkRes.passwordRequired) {
     res.send(renderPage(h(Password, {
+      lang: res.locals?.lang,
       shareKey: req.key,
       keyType: req.keyType || KeyType.key,
       notifyInvalidPassword: !!req.password
@@ -175,7 +176,7 @@ export function getShareByKey (key: string, password?: string, keyType: KeyType 
  * outside the module - going through getShareByKey is what gives us the
  * coalescing on cold misses.
  */
-async function fetchShareByKey (key: string, password?: string, keyType: KeyType = KeyType.key): Promise<SharedLinkResult> {
+export async function fetchShareByKey (key: string, password?: string, keyType: KeyType = KeyType.key): Promise<SharedLinkResult> {
   const result = await fetchSharedLink(key, keyType, password)
   if (!result.link) return result
   const link = result.link

@@ -1,3 +1,4 @@
+import { translate } from '../shared/locale.js'
 // Selection mode (long-press to enter, checkmarks on tiles, toolbar at the
 // bottom). Selected IDs are POSTed to /share/:key/download for a server-side
 // zip, or downloaded directly for a single selection.
@@ -49,12 +50,12 @@ export function toggleSelection (id: string) {
 
 function updateSelectionUI () {
   if (state.countEl) {
-    state.countEl.textContent = state.selected.size + ' selected'
+    state.countEl.textContent = state.selected.size + ' ' + translate(document.documentElement.lang)('selected')
   }
   if (state.downloadBtn) state.downloadBtn.disabled = state.selected.size === 0
   if (state.selectAllBtn) {
     state.selectAllBtn.textContent =
-      state.selected.size === state.items.length ? 'Deselect all' : 'Select all'
+      state.selected.size === state.items.length ? translate(document.documentElement.lang)('Deselect all') : translate(document.documentElement.lang)('Select all')
   }
 }
 

@@ -1,3 +1,4 @@
+import { translate } from '../shared/locale'
 import { AssetType, jsonForInlineScript, ThemeScript } from '@ipp/core'
 import { GalleryItem, LightboxConfig, MetadataConfig, GroupByDateMode } from '../shared/types'
 import { ASSET_VERSION } from '../version'
@@ -5,6 +6,7 @@ import { ASSET_VERSION } from '../version'
 export type { GalleryItem, LightboxConfig, MetadataConfig, GroupByDateMode }
 
 export interface GalleryProps {
+  lang?: string
   items: GalleryItem[]
   title: string
   description: string
@@ -29,6 +31,7 @@ export interface GalleryProps {
 }
 
 export function Gallery (props: GalleryProps) {
+  const t = translate(props.lang || 'en')
   const initJson = jsonForInlineScript({
     items: props.items,
     openItem: props.openItem,
@@ -50,9 +53,10 @@ export function Gallery (props: GalleryProps) {
   const showHeaderText = props.showTitle || !!props.expiryDate
 
   return (
-    <html lang="en">
+    <html lang={props.lang || 'en'}>
       <head>
         <ThemeScript/>
+        <link rel="stylesheet" href={`/share/static/${ASSET_VERSION}/community.css`}/>
         <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
         <title>{props.title}</title>
         <meta property="og:title" content={props.title}/>
@@ -73,25 +77,25 @@ export function Gallery (props: GalleryProps) {
         <link type="text/css" rel="stylesheet" href={`/share/static/${ASSET_VERSION}/photoswipe/photoswipe.css`}/>
         <link type="text/css" rel="stylesheet" href={`/share/static/${ASSET_VERSION}/photoswipe-overrides.css`}/>
       </head>
-      <body>
-        {process.env.SOURCE_URL && <a style="position:fixed;bottom:4px;right:6px;z-index:5;background:#111;color:#fff;padding:4px" href={process.env.SOURCE_URL} rel="noreferrer">Source code</a>}
+      <body data-social={process.env.COMMUNITY_DB ? props.path.split('/').pop() : undefined}>
+        {process.env.SOURCE_URL && <a style="position:fixed;bottom:4px;right:6px;z-index:5;background:#111;color:#fff;padding:4px" href={process.env.SOURCE_URL} rel="noreferrer">{t('Source code')}</a>}
         {(showHeaderText || props.showDownloadZip || props.uploadLink) && (
           <header id="header" hidden={!showHeaderText && !props.showDownloadZip && !!props.uploadHealthcheck}>
             {showHeaderText && (
               <div class="header-text">
-                {props.showTitle && <h1>{props.title || 'Gallery'}</h1>}
+                {props.showTitle && <h1>{props.title === 'Gallery' || !props.title ? t('Gallery') : props.title}</h1>}
                 <p class="subtitle">
                   {props.items.length}{' '}
-                  {props.items.length === 1 ? 'item' : 'items'}
+                  {props.items.length === 1 ? t('item') : t('items')}
                   {props.expiryDate && (
-                    <>{' · available until '}{props.expiryDate}</>
+                    <> · {t('available until')} {props.expiryDate}</>
                   )}
                 </p>
               </div>
             )}
             <div class="header-actions">
               {props.uploadLink && (
-                <a id="upload-link" class="header-action" href={props.uploadLink} title="Add photos" aria-label="Add photos"
+                <a id="upload-link" class="header-action" href={props.uploadLink} title={t('Add photos')} aria-label={t('Add photos')}
                   hidden={!!props.uploadHealthcheck} data-healthcheck={props.uploadHealthcheck}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path fill="currentColor" d="M7 19L12 14L13.88 15.88C13.33 16.79 13 17.86 13 19H7M10 10.5C10 9.67 9.33 9 8.5 9S7 9.67 7 10.5 7.67 12 8.5 12 10 11.33 10 10.5M13.09 20H6V4H13V9H18V13.09C18.33 13.04 18.66 13 19 13C19.34 13 19.67 13.04 20 13.09V8L14 2H6C4.89 2 4 2.9 4 4V20C4 21.11 4.89 22 6 22H13.81C13.46 21.39 13.21 20.72 13.09 20M18 15V18H15V20H18V23H20V20H23V18H20V15H18Z"/>
@@ -99,7 +103,7 @@ export function Gallery (props: GalleryProps) {
                 </a>
               )}
               {props.showDownloadZip && (
-                <a id="download-all" class="header-action" href={props.path + '/download'} title="Download all" aria-label="Download all">
+                <a id="download-all" class="header-action" href={props.path + '/download'} title={t('Download all')} aria-label={t('Download all')}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path fill="currentColor" d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
                   </svg>
@@ -116,14 +120,14 @@ export function Gallery (props: GalleryProps) {
         <div id="gallery"></div>
         {props.showDownloadZip && (
           <div id="select-toolbar" hidden>
-            <button id="select-cancel" class="toolbar-btn" type="button" aria-label="Exit selection mode">
+            <button id="select-cancel" class="toolbar-btn" type="button" aria-label={t('Exit selection mode')}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="currentColor" d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/>
               </svg>
             </button>
-            <span id="select-count">0 selected</span>
-            <button id="select-all" class="toolbar-btn-text" type="button">Select all</button>
-            <button id="select-download" class="toolbar-btn" type="button" aria-label="Download selected">
+            <span id="select-count">0 {t('selected')}</span>
+            <button id="select-all" class="toolbar-btn-text" type="button">{t('Select all')}</button>
+            <button id="select-download" class="toolbar-btn" type="button" aria-label={t('Download selected')}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="currentColor" d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
               </svg>
