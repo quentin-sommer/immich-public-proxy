@@ -33,19 +33,44 @@ function action (parent, name, id) {
     } catch { failure() }
   }
 }
+let showHidden = false
+function render (data) {
+  const hidden = new Set(data.links.filter(row => row.missing || row.removed != null).map(row => row.id))
+  const visible = new Set(data.links.filter(row => !hidden.has(row.id)).map(row => row.id))
+  main.replaceChildren()
+  add(main, 'h1', fr ? 'Administration des galeries' : 'Gallery administration')
+  if (hidden.size) {
+    const label = showHidden
+      ? (fr ? 'Revenir aux partages disponibles' : 'Show available shares')
+      : (fr ? 'Voir les partages supprimés ou archivés' : 'Show deleted or archived shares')
+    const toggle = add(main, 'button', label + ' (' + hidden.size + ')')
+    toggle.onclick = () => { showHidden = !showHidden; render(data) }
+  } else {
+    showHidden = false
+  }
+  const ids = showHidden ? hidden : visible
+  renderGroups({
+    links: data.links.filter(row => ids.has(row.id)),
+    posts: data.posts.filter(row => ids.has(row.link)),
+    ...(!showHidden && { blocked: data.blocked, events: data.events })
+  })
+}
+
 async function load () {
   const response = await fetch('/data', { cache: 'no-store' })
   if (!response.ok) throw Error()
-  const data = await response.json()
-  main.replaceChildren()
-  add(main, 'h1', fr ? 'Administration des galeries' : 'Gallery administration')
+  render(await response.json())
+}
+
+function renderGroups (data) {
   for (const [group, rows] of Object.entries(data)) {
     const panel = add(main, 'section', '')
     add(panel, 'h2', t(group) + ' · ' + rows.length)
     for (const row of rows) {
       const card = add(panel, 'article', '')
+      if (group === 'links' && row.missing) add(card, 'strong', fr ? 'Supprimé dans Immich' : 'Deleted in Immich')
       for (const [key, value] of Object.entries(row)) {
-        if (value == null) continue
+        if (key === 'missing' || value == null) continue
         const line = add(card, 'div', '')
         add(line, 'strong', t(key))
         add(line, 'span', ['lastSeen', 'created', 'removed'].includes(key) ? new Date(value).toLocaleString(document.documentElement.lang) : value)

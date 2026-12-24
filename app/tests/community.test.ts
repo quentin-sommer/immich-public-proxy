@@ -55,6 +55,14 @@ it('isolates threads, authors and the moderation listener', async () => {
     expect(rows[0].mine).toBe(1)
     expect(rows[0].author).toBeUndefined()
     expect(await (await fetch(endpoint('second'))).json()).toEqual([])
+    db.prepare('INSERT INTO missing_links VALUES(?)').run('first')
+    const snapshot = await (await fetch(privateUrl + '/data')).json()
+    expect(snapshot.links).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'first', missing: 1, removed: null }),
+      expect.objectContaining({ id: 'second', missing: 0, removed: null })
+    ]))
+    expect(snapshot.posts).toHaveLength(1)
+    db.exec('DELETE FROM missing_links')
     const del = { kind: 'delete', post: rows[0].id }
     expect(await (await write(del, '')).json()).toHaveLength(1)
     expect(await (await write(del)).json()).toHaveLength(0)

@@ -26,6 +26,9 @@ export function openStore (file: string) {
       id TEXT PRIMARY KEY, album TEXT, lastSeen INTEGER, removed INTEGER,
       visits INTEGER DEFAULT 0, files INTEGER DEFAULT 0, archives INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS missing_links(
+      link TEXT PRIMARY KEY REFERENCES links ON DELETE CASCADE
+    );
     CREATE TABLE IF NOT EXISTS visitors(
       link TEXT REFERENCES links ON DELETE CASCADE, author TEXT, PRIMARY KEY(link,author)
     );
@@ -145,7 +148,8 @@ export function administration (db: DatabaseSync, origin: string) {
   admin.get('/admin.css', (_req, res) => res.sendFile('admin.css', { root: 'public' }))
   admin.get('/data', (_req, res) => {
     res.json({
-      links: db.prepare('SELECT *, (SELECT count(*) FROM visitors WHERE link=links.id) AS browsers FROM links ORDER BY lastSeen DESC').all(),
+      links: db.prepare(`SELECT links.*, EXISTS(SELECT 1 FROM missing_links WHERE link=links.id) AS missing,
+        (SELECT count(*) FROM visitors WHERE link=links.id) AS browsers FROM links ORDER BY lastSeen DESC`).all(),
       posts: db.prepare('SELECT * FROM posts ORDER BY created DESC').all(),
       blocked: db.prepare('SELECT * FROM blocked').all(),
       events: db.prepare('SELECT * FROM events ORDER BY created DESC LIMIT 200').all()
