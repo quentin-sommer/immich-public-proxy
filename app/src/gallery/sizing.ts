@@ -123,6 +123,10 @@ export function resolveImageEndpoint (requested: ImageSize, asset: Asset): Image
   if (requested === ImageSize.thumbnail) {
     return { subpath: '/thumbnail', attachment, servedSize: ImageSize.thumbnail }
   }
+  if (process.env.PREVIEW_ONLY === '1') {
+    if (isVideoAsset(asset)) return { subpath: '/video/playback', attachment, servedSize: ImageSize.original }
+    return endpointFor(ImageSize.preview, asset, attachment)
+  }
   // gif/video have no usable preview or fullsize (a static frame), so they are
   // always served from the original file, bypassing the operator ceilings.
   if (requiresOriginal(asset)) {

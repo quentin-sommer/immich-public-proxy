@@ -31,7 +31,7 @@ export async function assetBuffer (req: IncomingShareRequest, res: Response, ass
   let servedSize: ImageSize | undefined
 
   const requested = validateImageSize(size)
-  const useVideoPlayback = forceVideoPlayback || (isVideoAsset(asset) && requested === ImageSize.original && share.allowDownload === false)
+  const useVideoPlayback = forceVideoPlayback || (isVideoAsset(asset) && requested === ImageSize.original && (share.allowDownload === false || process.env.PREVIEW_ONLY === '1'))
 
   if (useVideoPlayback) {
     subpath = '/video/playback'

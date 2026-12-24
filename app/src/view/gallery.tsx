@@ -74,6 +74,7 @@ export function Gallery (props: GalleryProps) {
         <link type="text/css" rel="stylesheet" href={`/share/static/${ASSET_VERSION}/photoswipe-overrides.css`}/>
       </head>
       <body>
+        {process.env.SOURCE_URL && <a style="position:fixed;bottom:4px;right:6px;z-index:5;background:#111;color:#fff;padding:4px" href={process.env.SOURCE_URL} rel="noreferrer">Source code</a>}
         {(showHeaderText || props.showDownloadZip || props.uploadLink) && (
           <header id="header" hidden={!showHeaderText && !props.showDownloadZip && !!props.uploadHealthcheck}>
             {showHeaderText && (

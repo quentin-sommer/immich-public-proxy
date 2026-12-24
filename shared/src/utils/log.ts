@@ -16,9 +16,12 @@ type LogFn = ((message: string) => void) & {
   error: (message: string) => void
 }
 
-const logImpl: LogFn = ((message: string) => console.log(timestamp() + ' ' + message)) as LogFn
-logImpl.info = (message: string) => console.log(timestamp() + ' ' + message)
-logImpl.warn = (message: string) => console.warn(timestamp() + ' WARN ' + message)
-logImpl.error = (message: string) => console.error(timestamp() + ' ERROR ' + message)
+// Requests can contain access keys, including in upstream error messages.
+const safe = (message: string) => process.env.PRIVATE_LOGS === '1' ? '[details suppressed]' : message
+
+const logImpl: LogFn = ((message: string) => console.log(timestamp() + ' ' + safe(message))) as LogFn
+logImpl.info = (message: string) => console.log(timestamp() + ' ' + safe(message))
+logImpl.warn = (message: string) => console.warn(timestamp() + ' WARN ' + safe(message))
+logImpl.error = (message: string) => console.error(timestamp() + ' ERROR ' + safe(message))
 
 export const log = logImpl

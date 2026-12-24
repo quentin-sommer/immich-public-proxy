@@ -83,19 +83,19 @@ export async function fetchSharedLink (key: string, keyType: KeyType = KeyType.k
           }
         }
       } else {
-        console.log(JSON.stringify(jsonBody))
+        if (process.env.PRIVATE_LOGS !== '1') console.log(JSON.stringify(jsonBody))
       }
     }
   } else {
     // Otherwise return failure
     log('Immich response ' + res.status + ' for key ' + key)
     try {
-      console.log(res.headers.get('Content-Type'))
-      console.log((await res.text()).slice(0, 500))
+      if (process.env.PRIVATE_LOGS !== '1') console.log(res.headers.get('Content-Type'))
+      if (process.env.PRIVATE_LOGS !== '1') console.log((await res.text()).slice(0, 500))
       log('Unexpected response from Immich API at ' + apiUrl())
       log('Please make sure the IPP container is able to reach this path.')
     } catch (e) {
-      console.log(e)
+      if (process.env.PRIVATE_LOGS !== '1') console.log(e)
     }
   }
   return {

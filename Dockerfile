@@ -54,6 +54,8 @@ COPY --from=builder --chown=root:root /ipp/app/config.json ./
 # is for buildah, which keeps the builder's owner on COPY --from.
 USER node
 
+ARG SOURCE_URL
+ENV SOURCE_URL=${SOURCE_URL}
 ARG PACKAGE_VERSION
 ENV APP_VERSION=${PACKAGE_VERSION}
 ENV NODE_ENV=production
