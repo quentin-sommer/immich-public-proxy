@@ -2,3 +2,41 @@ body{font:16px/1.5 system-ui;background:#f1f4f8;color:#162534;margin:auto;max-wi
 article{background:white;border-radius:16px;padding:18px;margin:12px 0}
 div{display:grid;grid-template-columns:35% 65%;overflow-wrap:anywhere;padding:3px}
 button{border:0;border-radius:12px;padding:12px;color:white;background:#204a62;margin:10px 8px 0 0;font:inherit;cursor:pointer}
+
+.journal {
+  margin: 24px 0;
+  border-radius: 14px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.journal summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+}
+.journal summary::-webkit-details-marker { display: none }
+.journal summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.journal[open] > summary::before, .journal details[open] > summary::before { transform: rotate(45deg) }
+.journal b { font-size: 13px; color: #204a62; background: #edf4f7; padding: 2px 8px; border-radius: 20px }
+.journal > summary b { color: #904506; background: #fff1dd; margin-left: auto }
+.journal time, .journal summary span, .journal p { font-size: 14px; color: #52677a }
+.journal time { margin-left: auto; font-variant-numeric: tabular-nums }
+.journal label:not([hidden]), .journal footer:not([hidden]) { display: flex; align-items: center; gap: 8px; padding: 8px 16px }
+.journal input { accent-color: #204a62; width: 18px; height: 18px }
+.journal details { border-top: 1px solid #e2e9ef }
+.journal details summary { padding-block: 10px; font-size: 15px }
+.journal details strong { font-weight: 500 }
+.journal p { margin: 0; padding: 0 18px 10px 36px }
+.journal footer { justify-content: space-between; font-size: 14px }
+.journal button { margin: 0; padding: 10px }
+.journal button:disabled { opacity: .45; cursor: default }

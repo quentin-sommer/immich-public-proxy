@@ -1,7 +1,7 @@
 const fr = document.documentElement.lang === 'fr'
 const labels = {
   links: ['Shares', 'Partages'], posts: ['Activity', 'Interactions'], blocked: ['Blocked browsers', 'Navigateurs bloqués'],
-  events: ['Recent events', 'Événements récents'], block: ['Block browser', 'Bloquer ce navigateur'],
+  events: ['Events', 'Événements'], block: ['Block browser', 'Bloquer ce navigateur'],
   unblock: ['Unblock', 'Débloquer'], delete: ['Delete', 'Supprimer'], restore: ['Restore', 'Restaurer'],
   archive: ['Confirm permanent share deletion', 'Confirmer la suppression définitive du partage'],
   visits: ['Visits', 'Visites'], browsers: ['Approximate visitors', 'Visiteurs approximatifs'],
@@ -52,8 +52,9 @@ function render (data) {
   renderGroups({
     links: data.links.filter(row => ids.has(row.id)),
     posts: data.posts.filter(row => ids.has(row.link)),
-    ...(!showHidden && { blocked: data.blocked, events: data.events })
+    ...(!showHidden && { blocked: data.blocked })
   })
+  if (!showHidden) renderEvents(data.events)
 }
 
 async function load () {
@@ -85,3 +86,84 @@ function renderGroups (data) {
   }
 }
 load().catch(failure)
+
+function renderEvents ({ total, rejected }) {
+  const panel = add(main, 'details', '')
+  panel.className = 'journal'
+  const heading = add(panel, 'summary', '')
+  add(heading, 'strong', t('events') + ' · ' + total)
+  add(heading, 'span', fr ? '30 derniers jours' : 'Last 30 days')
+  if (rejected) add(heading, 'b', (fr ? 'Refus · ' : 'Denied · ') + rejected)
+  if (!total) {
+    add(panel, 'p', fr ? 'Aucun événement.' : 'No events.')
+    return
+  }
+
+  const reasons = {
+    blocked: fr ? 'Navigateur bloqué' : 'Blocked browser',
+    denied: fr ? 'Accès refusé' : 'Access denied',
+    comment: fr ? 'Commentaire' : 'Comment',
+    delete: fr ? 'Suppression' : 'Deletion',
+    reaction: fr ? 'Réaction' : 'Reaction'
+  }
+  const format = new Intl.DateTimeFormat(document.documentElement.lang, {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+  })
+  const filter = add(panel, 'label', '')
+  const check = add(filter, 'input', '')
+  check.type = 'checkbox'
+  add(filter, 'span', fr ? 'Refus uniquement' : 'Denied only')
+  filter.hidden = !rejected
+  const list = add(panel, 'section', '')
+  const nav = add(panel, 'footer', '')
+  const prev = add(nav, 'button', fr ? 'Précédent' : 'Previous')
+  const status = add(nav, 'span', '')
+  status.setAttribute('role', 'status')
+  const next = add(nav, 'button', fr ? 'Suivant' : 'Next')
+  let current = 0
+  let pending
+  async function display (page) {
+    pending?.abort()
+    const request = new AbortController()
+    pending = request
+    list.replaceChildren()
+    nav.hidden = false
+    prev.disabled = next.disabled = true
+    status.textContent = fr ? 'Chargement…' : 'Loading…'
+    try {
+      const response = await fetch('/events?page=' + page + '&rejected=' + Number(check.checked), {
+        cache: 'no-store', signal: request.signal
+      })
+      if (!response.ok) throw Error()
+      const { rows, more } = await response.json()
+      if (request.signal.aborted) return
+      current = page
+      for (const row of rows) {
+        const detail = add(list, 'details', '')
+        const title = add(detail, 'summary', '')
+        add(title, 'strong', reasons[row.reason] || row.reason)
+        if (row.n > 1) add(title, 'b', '×' + row.n)
+        add(title, 'time', format.format(row.last))
+        if (row.n > 1) add(detail, 'p', format.formatRange(row.first, row.last))
+        add(detail, 'p', row.ip)
+        add(detail, 'p', row.agent)
+      }
+      if (!rows.length) add(list, 'p', fr ? 'Aucun événement.' : 'No events.')
+      nav.hidden = !page && !more
+      prev.disabled = !page
+      next.disabled = !more
+      status.textContent = 'Page ' + (page + 1)
+    } catch {
+      if (request.signal.aborted) return
+      nav.hidden = true
+      add(list, 'button', fr ? 'Réessayer' : 'Retry').onclick = () => display(page)
+    }
+  }
+  panel.ontoggle = () => {
+    if (panel.open) display(0)
+    else { pending?.abort(); list.replaceChildren() }
+  }
+  check.onchange = () => display(0)
+  prev.onclick = () => display(current - 1)
+  next.onclick = () => display(current + 1)
+}

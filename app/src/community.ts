@@ -152,8 +152,23 @@ export function administration (db: DatabaseSync, origin: string) {
         (SELECT count(*) FROM visitors WHERE link=links.id) AS browsers FROM links ORDER BY lastSeen DESC`).all(),
       posts: db.prepare('SELECT * FROM posts ORDER BY created DESC').all(),
       blocked: db.prepare('SELECT * FROM blocked').all(),
-      events: db.prepare('SELECT * FROM events ORDER BY created DESC LIMIT 200').all()
+      events: db.prepare(`SELECT COUNT(*) AS total,
+        COUNT(*) FILTER (WHERE reason IN ('denied', 'blocked')) AS rejected
+        FROM events WHERE created > ?`).get(Date.now() - month)
     })
+  })
+  // Fetch technical details only when the operator opens the journal.
+  admin.get('/events', (req, res) => {
+    const page = Number(req.query.page ?? 0)
+    if (!Number.isSafeInteger(page) || page < 0 || page > 1000000) return reject(res, 400)
+    const limit = 10
+    const rows = db.prepare(`SELECT reason, ip, agent, COUNT(*) AS n,
+      MIN(created) AS first, MAX(created) AS last
+      FROM events WHERE created > ? AND (? = 0 OR reason IN ('denied', 'blocked'))
+      GROUP BY created / 3600000, reason, ip, agent
+      ORDER BY last DESC, reason, ip, agent LIMIT ? OFFSET ?`)
+      .all(Date.now() - month, req.query.rejected === '1' ? 1 : 0, limit + 1, page * limit)
+    res.json({ rows: rows.slice(0, limit), more: rows.length > limit })
   })
   admin.post('/moderate', (req, res) => {
     if (req.get('origin') !== origin || !req.is('application/json')) return reject(res, 403)

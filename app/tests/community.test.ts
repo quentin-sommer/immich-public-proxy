@@ -77,3 +77,33 @@ it('isolates threads, authors and the moderation listener', async () => {
     stop()
   }
 })
+
+it('summarizes the full retention window and pages only the requested event groups', async () => {
+  const db = openStore(':memory:')
+  const server = administration(db, 'https://127.0.0.1').listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  try {
+    const insert = db.prepare('INSERT INTO events VALUES(?,?,?,?)')
+    const now = Math.floor(Date.now() / 3600000) * 3600000 - 10000
+    for (let i = 0; i < 300; i++) insert.run(now + i, '192.0.2.1', 'example', 'blocked')
+    for (let i = 1; i <= 11; i++) insert.run(now - i * 3600000, '192.0.2.1', 'example', 'reaction')
+    insert.run(now, '192.0.2.2', 'example', 'denied')
+    insert.run(now - 31 * 86400000, '192.0.2.3', 'expired', 'blocked')
+    const data = await (await fetch(base + '/data')).json()
+    expect(data.events).toEqual({ total: 312, rejected: 301 })
+    const first = await (await fetch(base + '/events')).json()
+    expect(first.rows).toHaveLength(10)
+    expect(first.more).toBe(true)
+    expect(first.rows[0]).toMatchObject({ reason: 'blocked', n: 300, first: now, last: now + 299 })
+    const second = await (await fetch(base + '/events?page=1')).json()
+    expect(second.rows).toHaveLength(3)
+    expect(second.more).toBe(false)
+    const filtered = await (await fetch(base + '/events?rejected=1')).json()
+    expect(filtered.rows.map((r: { reason: string }) => r.reason)).toEqual(['blocked', 'denied'])
+    expect((await fetch(base + '/events?page=-1')).status).toBe(400)
+  } finally {
+    server.close()
+    db.close()
+  }
+})
