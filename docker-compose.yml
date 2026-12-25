@@ -1,41 +1,40 @@
 services:
   immich-public-proxy:
-    image: alangrainger/immich-public-proxy:latest
-    container_name: immich-public-proxy
-    restart: always
+    build:
+      context: .
+      args:
+        PACKAGE_VERSION: ${REVISION:?Set REVISION to the checked-out commit}
+        SOURCE_URL: https://github.com/quentin-sommer/immich-public-proxy/tree/${REVISION}
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - community:/data
     environment:
-      PUBLIC_BASE_URL: https://your-proxy-url.com
-      IMMICH_URL: http://your-internal-immich-server:2283
+      IMMICH_URL: ${IMMICH_URL:?Set IMMICH_URL to the private Immich URL}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL to the public HTTPS origin}
+      PRIVATE_LOGS: "1"
+      PREVIEW_ONLY: "1"
+      COMMUNITY_DB: ${COMMUNITY_DB:-}
+      CONFIG: |
+        {
+          "ipp": {
+            "showHomePage": false,
+            "allowSlugLinks": false,
+            "allowDownload": 1,
+            "uploadUrl": "",
+            "shareCacheTime": 30,
+            "gallery": { "singleImage": true, "cacheTime": 0 },
+            "responseHeaders": { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" }
+          }
+        }
     healthcheck:
-      test: curl -sf -m 4 http://localhost:3000/share/healthcheck -o /dev/null || exit 1
+      test: ["CMD", "curl", "-fsS", "-m", "4", "http://localhost:3000/share/healthcheck"]
       start_period: 10s
       timeout: 5s
 
-  # Optional: let visitors send photos back to Immich.
-  # Uncomment this service and see https://docs.ipp.nz/visitor-uploads
-  #
-  # ipp-upload:
-  #   image: alangrainger/immich-public-proxy-upload:latest
-  #   container_name: ipp-upload
-  #   restart: always
-  #   ports:
-  #     - "3001:3000"
-  #   read_only: true
-  #   cap_drop:
-  #     - ALL
-  #   security_opt:
-  #     - no-new-privileges
-  #   environment:
-  #     IMMICH_URL: http://your-internal-immich-server:2283
-  #     PUBLIC_BASE_URL: https://your-proxy-url.com  # IPP's URL, not this container's
-  #   healthcheck:
-  #     test: curl -sf -m 4 http://localhost:3000/healthcheck -o /dev/null || exit 1
-  #     start_period: 10s
-  #     timeout: 5s
+volumes:
+  community:

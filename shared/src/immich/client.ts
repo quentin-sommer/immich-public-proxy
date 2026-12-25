@@ -18,7 +18,7 @@ export async function request (endpoint: string, init?: RequestInit) {
       }
     } else {
       log('Immich API status ' + res.status)
-      console.log(await res.text())
+      await res.body?.cancel()
     }
   } catch (e) {
     log('Unable to reach Immich on ' + process.env.IMMICH_URL)

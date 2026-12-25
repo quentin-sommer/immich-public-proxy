@@ -198,10 +198,7 @@ describe('downloadAssets', () => {
     await downloadAssets(asResponse(res), share, [makeAsset('a1')])
     if (!res.writableFinished) await once(res, 'finish')
     expect(counter.pulled).toBe(total)
-    // The lead is bounded by the stream buffers between the fetch body and
-    // the response: archiver and zip-stream each hold up to 1 MB per side,
-    // so roughly 4 MB in total. Without backpressure it would approach the
-    // whole 32 MB.
+    // With no backpressure the buffered lead would approach the full 32 MB.
     expect(worstLead).toBeLessThan(8 * 1024 * 1024)
   }, 20_000)
 
@@ -221,7 +218,7 @@ describe('downloadAssets', () => {
   }, 10_000)
 
   it('resolves when the client aborts while the zip is streaming', async () => {
-    // Large enough that archiver can't flush everything into a destroyed
+    // Large enough that the ZIP writer can't flush everything into a destroyed
     // response; without disconnect handling finalize() would hang forever.
     vi.stubGlobal('fetch', instantFetch(5 * 1024 * 1024))
     const res = new FakeRes()
@@ -314,4 +311,13 @@ describe('downloadAssets', () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain('size=preview')
     expect(centralDirectory(res.output)).toEqual([{ name: 'a1.webp', size: 2048 }])
   })
+})
+
+it('stops on a refused asset without retrying it', async () => {
+  const refused = vi.fn(async () => new globalThis.Response(null, { status: 403 }))
+  vi.stubGlobal('fetch', refused)
+  const res = new FakeRes()
+  await downloadAssets(asResponse(res), share, [makeAsset('a1')])
+  expect(res.statusCode).toBe(404)
+  expect(refused).toHaveBeenCalledTimes(1)
 })

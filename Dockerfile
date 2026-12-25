@@ -2,7 +2,7 @@
 # Every production dependency is pure JavaScript and the native tooling
 # (esbuild, rolldown, lightningcss) is dev-only, so the install and compile
 # never need emulation; only the small runner stage below is built per target.
-FROM --platform=$BUILDPLATFORM node:lts-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
 
 # /ipp must be node-owned for npm ci; WORKDIR leaves it root-owned on some builders
 RUN mkdir /ipp && chown node:node /ipp
@@ -36,9 +36,9 @@ RUN rm -rf node_modules \
     && rm -rf src tests tsconfig.json vitest.config.ts dist/tsconfig.tsbuildinfo \
     && rm -f /ipp/app/dist/tsconfig.tsbuildinfo
 
-FROM node:lts-alpine AS runner
+FROM node:24-alpine AS runner
 
-RUN apk --no-cache add curl tini
+RUN apk --no-cache add curl tini && mkdir /data && chown node:node /data
 
 # IPP stays at /app so the documented mounts (/app/config.json,
 # /app/dist/invalidRequestHandler.js) and the IPP_CONFIG default keep working
@@ -50,7 +50,7 @@ COPY --from=builder --chown=root:root /ipp/app/public ./public
 COPY --from=builder --chown=root:root /ipp/app/config.json ./
 
 # The code is root-owned and the app runs as node, so a compromised process
-# cannot rewrite it; nothing writes to disk at runtime. The explicit --chown
+# cannot rewrite it; only the optional /data volume needs writes. The explicit --chown
 # is for buildah, which keeps the builder's owner on COPY --from.
 USER node
 

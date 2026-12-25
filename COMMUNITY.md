@@ -1,20 +1,26 @@
-# Optional gallery features
+# Comments and reactions
 
-This fork adds English and French galleries, native file sharing on supporting browsers, and optional per-share discussions. The file picker offers copies through the same download policy as the gallery. It never submits the gallery URL to the native share sheet. Files above a combined 100 MiB use the existing download controls instead.
+To enable discussions and statistics, add this line to the [quick start](README.md#run-the-gallery) `.env` and rerun step 2.
 
-Build with Node 24. Use npm ci, npm run build, npm run lint and npm test from the workspace root. Set SOURCE_URL to the public source tree matching the deployed revision. The image workflow sets it at build time.
+```dotenv
+COMMUNITY_DB=/data/community.sqlite
+```
 
-| Environment variable | Purpose |
-| --- | --- |
-| PREVIEW_ONLY=1 | Select previews for still images and playback for videos, even in archives. A GIF is sent as stored, with any comment or XMP text it embeds, when the share allows downloads. In an album archive it stays a still image. Immich can still serve an original video from playback while conversion is pending. |
-| PRIVATE_LOGS=1 | Suppress application log details that may contain share keys. Protect reverse proxy logs separately. |
-| PUBLIC_BASE_URL | HTTPS gallery origin, required with discussions |
-| COMMUNITY_DB | SQLite filename in a writable persistent directory. Leave unset to disable discussions and statistics. |
-| ADMIN_ORIGIN | Optional private HTTPS origin for moderation. Leave unset to disable the separate admin listener. |
-| ADMIN_PORT | Internal port for that listener, default 3100 |
+Serve the whole hostname over HTTPS, including `/social/`. Rate-limit this route at your proxy. Every read and write checks access with Immich. Open the same photo through two different links and comment on one. The comment should appear only there.
 
-**Never expose the admin listener to untrusted clients.** It relies on an authenticating reverse proxy and network isolation. Checking the Host header alone does not authenticate a visitor. Limit requests at the proxy, especially the social routes that revalidate gallery membership against Immich. Use explicit trusted proxies, HTTPS and a restrictive referrer policy.
+## What gets stored
 
-Each browser receives a random secure cookie. Its digest identifies an author. Clearing cookies loses author privileges and can circumvent a browser block. A nickname is optional and stored locally. Threads belong to a share and photo pair. A new share starts empty. Expiration preserves threads, and the moderator can mark a permanently deleted link for cleanup after 30 days. Restore it before that deadline to cancel. IP and user-agent event data expire after 30 days. Exclude these events from long-term backups.
+- A secure cookie identifies a browser for a year. Clearing it loses the ability to delete earlier comments and can bypass a block. Names are optional and unverified.
+- The Docker volume `community` holds comments (120 characters), reactions, browser identifiers, blocks and counts. Removing the setting keeps the volume. Back it up before upgrades.
+- Events record the request IP and browser information for 30 days. By default the IP may be your proxy's. [Configure trusted proxies](docs/config/ipp-options.md#trustproxy) only if you control the forwarding chain. Backups have their own retention.
+- Refreshes count as visits. Preparing a file can count as a download even if the visitor cancels. Range requests are excluded.
 
-Visits count completed gallery responses including refreshes. Browser counts are approximate. File counts include preparation for native sharing, even if the visitor later cancels. Range requests are excluded. Statistics do not establish delivery to another person.
+Expired links retain their conversations for reactivation. **Deleting a link in Immich does not erase its history here.** The stock install has no deletion feed. The dashboard can schedule a 30-day purge only for links an external job has marked missing. Never infer deletion from an expired link or an outage.
+
+## Private moderation
+
+The dashboard has **no built-in login**. Leave it off unless you can isolate it and authenticate every request. Anyone who reaches it with the expected hostname can read activity and moderate comments.
+
+For a private, authenticated reverse proxy on the same host, add `ADMIN_ORIGIN: https://moderation.example.com` to the service's environment and `"127.0.0.1:3100:3100"` to its ports in Compose. Use your own HTTPS hostname. Preserve the Host header and forward only that private hostname to port 3100. Keep untrusted containers off the service network.
+
+Before inviting visitors, verify that the public hostname returns 404 for `/data` and the private hostname denies signed-out requests. The internal admin port defaults to 3100 (`ADMIN_PORT`).

@@ -262,3 +262,16 @@ describe('assetBuffer streaming', () => {
     expect(res.headers['x-content-type-options']).toBe('nosniff')
   })
 })
+
+it('keeps the gallery cache policy on video ranges', async () => {
+  vi.stubGlobal('fetch', async () => new Response('ab', {
+    status: 206,
+    headers: { 'cache-control': 'public, max-age=3600', 'content-range': 'bytes 0-1/8' }
+  }))
+  const res = new FakeRes()
+  res.setHeader('Cache-Control', 'private, no-store')
+  const video = { ...asset, type: AssetType.video }
+  await assetBuffer({ ...makeRequest(), range: 'bytes=0-1' }, asResponse(res), video, ImageSize.preview, shareOf(video), true)
+  expect(res.headers['content-range']).toBe('bytes 0-1/8')
+  expect(res.headers['cache-control']).toBe('private, no-store')
+})

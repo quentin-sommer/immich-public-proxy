@@ -27,6 +27,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.repository == 'alangrainger/immich-public-proxy'
     runs-on: ubuntu-latest
 
     steps:

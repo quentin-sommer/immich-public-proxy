@@ -27,7 +27,7 @@ jobs:
           push: true
           tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
           build-args: |
-            PACKAGE_VERSION=4.3.1-${{ github.sha }}
+            PACKAGE_VERSION=${{ github.sha }}
             SOURCE_URL=${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

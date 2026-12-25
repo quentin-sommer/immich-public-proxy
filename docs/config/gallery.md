@@ -111,4 +111,5 @@ When a share contains a single item and is opened on its gallery page, automatic
 **Type:** `int` · **Default:** `300`
 
 How long, in seconds, browsers and any CDN may cache the gallery page. A longer time means less load on your server, but
-new photos added to a share will not show for visitors until it runs out.
+new photos added to a share will not show for visitors until it runs out. Set this to zero to prevent storage.
+Password-protected galleries and galleries with discussions always use private, no-store responses.

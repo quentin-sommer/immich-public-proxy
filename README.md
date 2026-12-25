@@ -1,76 +1,49 @@
-# Immich Public Proxy
+# Immich Public Proxy · community fork
 
-<p align="center" width="100%">
-<img src="docs/public/ipp.svg" width="180" height="180">
-</p>
+Share an album with people who don't have an Immich account. Keep Immich private. This fork of [Alan Grainger's Immich Public Proxy](https://github.com/alangrainger/immich-public-proxy) adds English and French galleries, native file sharing and optional comments and reactions.
 
-<p align="center" width="100%">
-<a href="https://hub.docker.com/r/alangrainger/immich-public-proxy/tags">
-    <img alt="Docker pulls" src="https://badgen.net/docker/pulls/alangrainger/immich-public-proxy?icon=docker&label=docker%20pulls&color=green&scale=1.1"></a>
-<a href="https://github.com/alangrainger/immich-public-proxy/releases/latest">
-    <img alt="Latest release" src="https://badgen.net/github/tag/alangrainger/immich-public-proxy?scale=1.1&label=release"></a>
-<a href="https://demo.ipp.nz/s/demo-gallery"><img alt="Open demo gallery" src="https://badgen.net/static/↗🖼️/live%20demo/green?scale=1.1"></a>
-</p>
+**One photo, two links, two conversations.** People on the family link can't read comments from the friends link. On supported phones the share button sends selected files without giving away the album link.
 
-Share your Immich photos and albums in a safe way without exposing your Immich instance to the public. 
+## Run the gallery
 
-**This does not need an API key, or any privileged access to Immich.** Setup takes less than a minute, and you never need to touch it again as all of your sharing stays managed within Immich.
+You'll need Immich 3 or later, Docker Compose and an HTTPS reverse proxy on the Docker host. No Immich API key is required.
 
-See a [Live demo gallery](https://demo.ipp.nz/s/demo-gallery) serving straight out of my own Immich instance.
+1. Clone this fork and create a local configuration.
 
-<p align="center" width="100%">
-<img src="docs/public/screenshot.webp" width="602" height="414" border="1px solid white">
-</p>
+   ```sh
+   git clone https://github.com/quentin-sommer/immich-public-proxy.git
+   cd immich-public-proxy
+   cat > .env <<EOF
+   IMMICH_URL=http://immich.internal:2283
+   PUBLIC_BASE_URL=https://photos.example.com
+   EOF
+   ```
 
-## About this project
+2. Edit both URLs in `.env`. Use an Immich address reachable **from the container** and a dedicated public HTTPS origin without a path or trailing slash. Start the gallery.
 
-[Immich](https://github.com/immich-app/immich) is a wonderful bit of software, but since it holds all your private photos it's
-best to keep it fully locked down. This presents a problem when you want to share a photo or a gallery with someone.
+   ```sh
+   export REVISION=$(git rev-parse HEAD)
+   docker compose up -d --build --wait
+   curl -fsS http://127.0.0.1:3000/share/healthcheck
+   ```
 
-**Immich Public Proxy** provides a barrier of security between the public and Immich, and _only_ allows through requests
-which you have publicly shared. It is stateless, needs no API key, and knows nothing about your Immich instance beyond
-what you have shared.
+   In a new shell, run the export again before using Compose.
 
-Read more in the [Introduction](https://docs.ipp.nz/introduction), including
-[why not just expose Immich's `/share/` path](https://docs.ipp.nz/introduction#why-not-expose-immich-directly).
+3. Expect `ok`. Forward the entire public hostname to `127.0.0.1:3000`. Keep request paths out of logs, disable proxy caching and rate-limit requests. A share URL gives access to its contents.
 
-Visitors can optionally add their own photos and videos to a share, for example guests at a wedding. See
-**[Let visitors send photos back](https://docs.ipp.nz/visitor-uploads)**.
+4. Create a test link in Immich. Replace its origin with your gallery origin and open it in a private window. The bare homepage returns **404** by design. Once satisfied, set **Administration → Settings → Server → External domain** in Immich to your public origin to generate these URLs automatically.
 
-## Quick start
+## What visitors get
 
-1. Download the [docker-compose.yml](https://github.com/alangrainger/immich-public-proxy/blob/main/docker-compose.yml) file.
-2. Set `IMMICH_URL` to the local (not public) URL of your Immich server, and `PUBLIC_BASE_URL` to the public URL of IPP.
-3. Run `docker-compose up -d` and check that `https://photos.example.com/share/healthcheck` responds.
-4. In Immich's **Server Settings**, set the "External domain" to your IPP URL. Every link Immich generates from now on
-   points at the proxy.
+The [Compose example](docker-compose.yml) accepts random share links and follows Immich's download toggle for download and file-sharing buttons. Anyone who can view a file can save a copy. Native sharing accepts up to 100 MiB combined, subject to browser support.
 
-If you use Cloudflare, set your `/share/video/*` path to Bypass Cache or videos may not play.
+Still photos use previews. **This does not guarantee metadata removal.** With downloads allowed, animated GIFs can include their original metadata. Immich can return an original video during conversion. Check sensitive files before sharing.
 
-Full instructions, including Kubernetes: **[Installation](https://docs.ipp.nz/installation)**.
+The proxy can remember share membership for 30 seconds. Revocation cannot recall files already received.
 
-## Documentation
+## Next steps
 
-Everything is at **[docs.ipp.nz](https://docs.ipp.nz)**:
-
-- [Installation](https://docs.ipp.nz/installation) and [Sharing from Immich](https://docs.ipp.nz/how-to-use)
-- [Configuration](https://docs.ipp.nz/config/): downloads, gallery layout, lightbox, metadata privacy, error responses
-- Guides: [let visitors send photos back](https://docs.ipp.nz/visitor-uploads),
-  [single domain with Immich](https://docs.ipp.nz/running-on-single-domain),
-  [redirect your root domain to a share](https://docs.ipp.nz/redirect-root-to-share),
-  [securing Immich with mTLS](https://docs.ipp.nz/securing-immich-with-mtls)
-- [Troubleshooting](https://docs.ipp.nz/troubleshooting)
-
-## Feature requests
-
-You can [add feature requests here](https://github.com/alangrainger/immich-public-proxy/discussions/categories/feature-requests?discussions_q=is%3Aopen+category%3A%22Feature+Requests%22+sort%3Atop).
-
-IPP has **read-only** access to Immich and stores nothing: anything that needs an API key, modifies Immich, or would
-require storing a share key won't be considered. Visitor uploads are the one write path, and they live in their own
-optional container. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full list.
-
-## Thanks
-
-The gallery lightbox, with its zoom, swipe and keyboard navigation, is **[PhotoSwipe](https://photoswipe.com/)** by
-[Dmytro Semenov](https://github.com/dimsemenov). It is a superb piece of work, MIT licensed, and IPP would be a much
-poorer viewer without it. If you find it useful, consider [sponsoring the project](https://github.com/sponsors/dimsemenov).
+- [Enable comments, reactions and moderation](COMMUNITY.md). Off by default.
+- [Configure the gallery](docs/config/ipp-options.md). The inline Compose settings replace the bundled config file.
+- To update a clean checkout, pull changes and rerun step 2, refreshing `REVISION`. This updates the gallery's source link. If you distribute changes, point `SOURCE_URL` at your corresponding public source.
+- [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [AGPL-3.0](LICENSE)

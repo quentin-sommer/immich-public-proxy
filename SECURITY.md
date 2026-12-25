@@ -1,24 +1,7 @@
-# Security policy
+# Reporting a security issue
 
-## Reporting a vulnerability
+Keep real share links, credentials, photos and visitor records out of reports.
 
-Please do not open a public issue for a security problem.
+For this fork, use **Report a vulnerability** on the [Security page](https://github.com/quentin-sommer/immich-public-proxy/security) if available. Otherwise, request a private contact from the [maintainer](https://github.com/quentin-sommer) without posting details. Share the commit and a minimal reproduction with synthetic data privately.
 
-Report it privately through GitHub instead, using [this form](https://github.com/alangrainger/immich-public-proxy/security/advisories/new). Only the maintainer can see the report.
-
-Please include the version you tested, the steps to reproduce, and what an attacker could gain.
-
-## Supported versions
-
-Only the latest release gets security fixes. This covers both the `immich-public-proxy` and `immich-public-proxy-upload` images.
-
-## Scope
-
-Immich Public Proxy is meant to expose only what is explicitly shared in Immich. Anything that lets a visitor see or change more than that is in scope, for example:
-
-- reaching assets, albums or metadata that are not part of a share
-- getting past a share's password or expiry
-- reaching the Immich API or server through the proxy
-- uploading through the upload service outside what a share allows
-
-Problems in Immich itself should go to the [Immich project](https://github.com/immich-app/immich/security).
+For issues also present in the original project, use [upstream's security policy](https://github.com/alangrainger/immich-public-proxy/security). For Immich itself, see [Immich security](https://github.com/immich-app/immich/security).

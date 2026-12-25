@@ -8,3 +8,7 @@ app/public/js/
 .npm-cache/
 *.tsbuildinfo
 upload-app/public/js/
+
+.env.*
+*.sqlite*
+*.db*

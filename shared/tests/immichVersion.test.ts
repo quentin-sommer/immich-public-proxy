@@ -58,3 +58,17 @@ describe('getImmichVersion', () => {
     expect(await getImmichVersion()).toBeNull()
   })
 })
+
+it('keeps upstream error bodies out of private logs', async () => {
+  vi.stubEnv('PRIVATE_LOGS', '1')
+  vi.stubGlobal('fetch', async () => jsonResponse({ message: 'private-value' }, 500))
+  const output = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    expect(await getImmichVersion()).toBeNull()
+    expect(JSON.stringify(output.mock.calls)).not.toContain('private-value')
+  } finally {
+    output.mockRestore()
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  }
+})

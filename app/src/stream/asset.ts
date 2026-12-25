@@ -48,7 +48,7 @@ export async function assetBuffer (req: IncomingShareRequest, res: Response, ass
       const start = parseInt(range[0], 10) || 0
       const end = parseInt(range[1], 10) || start + 2499999
       fetchHeaders.range = `bytes=${start}-${end}`
-      headerList.push('cache-control', 'content-range')
+      headerList.push('content-range')
       res.status(206) // Partial Content
     }
   } else {

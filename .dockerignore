@@ -9,3 +9,9 @@
 /upload-app/dist/
 /upload-app/public/js/
 /upload-app/.env
+
+**/.env*
+**/*.sqlite*
+**/*.db*
+/app/config.dev.json
+.git

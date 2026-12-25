@@ -153,16 +153,10 @@ export async function gallery (res: Response, share: SharedLink, openItem?: numb
     uploadHealthcheck: uploadHealthcheck()
   }
 
-  // HTML gallery page cache time. A password-protected gallery keeps the
-  // no-store that handleShareRequest set.
-  if (!share.password) {
-    const cacheTime = Math.max(0, getNumericConfigOption('ipp.gallery.cacheTime', 300))
-    res.header('Cache-Control', 'public, max-age=' + cacheTime)
-  }
-  if (process.env.COMMUNITY_DB) {
-    res.header('Cache-Control', 'private, no-store')
-    res.locals.record?.(share, 'visits')
-  }
+  const cacheTime = getNumericConfigOption('ipp.gallery.cacheTime', 300)
+  const privatePage = share.password || process.env.COMMUNITY_DB || cacheTime <= 0
+  res.header('Cache-Control', privatePage ? 'private, no-store' : 'public, max-age=' + cacheTime)
+  res.locals?.record?.(share, 'visits')
   props.lang = res.locals?.lang
   res.send(renderPage(h(Gallery, props)))
 }
