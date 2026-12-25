@@ -148,9 +148,10 @@ export function registerFullscreenButton (lightbox: LightboxInstance) {
       onInit: (el: HTMLElement, pswp: PswpInstance) => {
         const update = () => {
           const active = document.fullscreenElement === pswp.element
+          const label = translate(document.documentElement.lang)(active ? 'Exit fullscreen' : 'Fullscreen')
           el.innerHTML = active ? ICON_FULLSCREEN_EXIT : ICON_FULLSCREEN
-          el.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Fullscreen')
-          el.setAttribute('title', active ? 'Exit fullscreen' : 'Fullscreen')
+          el.setAttribute('aria-label', label)
+          el.setAttribute('title', label)
         }
         update()
         el.addEventListener('click', () => {
@@ -216,7 +217,7 @@ export function registerMotionButton (lightbox: LightboxInstance) {
 
         const update = () => {
           el.hidden = !state.items[pswp.currIndex]?.motionUrl
-          const label = motionEnabled ? 'Stop playing motion photos' : 'Play motion photos'
+          const label = translate(document.documentElement.lang)(motionEnabled ? 'Stop playing motion photos' : 'Play motion photos')
           el.innerHTML = motionEnabled ? ICON_MOTION_PAUSE : ICON_MOTION_PLAY
           el.setAttribute('aria-label', label)
           el.setAttribute('title', label)

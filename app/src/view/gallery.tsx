@@ -1,4 +1,4 @@
-import { translate } from '../shared/locale'
+import { count, translate } from '../shared/locale'
 import { AssetType, jsonForInlineScript, ThemeScript } from '@ipp/core'
 import { GalleryItem, LightboxConfig, MetadataConfig, GroupByDateMode } from '../shared/types'
 import { ASSET_VERSION } from '../version'
@@ -32,6 +32,7 @@ export interface GalleryProps {
 
 export function Gallery (props: GalleryProps) {
   const t = translate(props.lang || 'en')
+  const title = props.title === 'Gallery' || !props.title ? t('Gallery') : props.title
   const initJson = jsonForInlineScript({
     items: props.items,
     openItem: props.openItem,
@@ -58,9 +59,9 @@ export function Gallery (props: GalleryProps) {
         <ThemeScript/>
         <link rel="stylesheet" href={`/share/static/${ASSET_VERSION}/community.css`}/>
         <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-        <title>{props.title}</title>
-        <meta property="og:title" content={props.title}/>
-        <meta name="twitter:title" content={props.title}/>
+        <title>{title}</title>
+        <meta property="og:title" content={title}/>
+        <meta name="twitter:title" content={title}/>
         {props.description && <>
           <meta name="description" content={props.description}/>
           <meta property="og:description" content={props.description}/>
@@ -83,10 +84,9 @@ export function Gallery (props: GalleryProps) {
           <header id="header" hidden={!showHeaderText && !props.showDownloadZip && !!props.uploadHealthcheck}>
             {showHeaderText && (
               <div class="header-text">
-                {props.showTitle && <h1>{props.title === 'Gallery' || !props.title ? t('Gallery') : props.title}</h1>}
+                {props.showTitle && <h1>{title}</h1>}
                 <p class="subtitle">
-                  {props.items.length}{' '}
-                  {props.items.length === 1 ? t('item') : t('items')}
+                  {count(props.lang || 'en', props.items.length, 'item')}
                   {props.expiryDate && (
                     <> · {t('available until')} {props.expiryDate}</>
                   )}
@@ -125,7 +125,7 @@ export function Gallery (props: GalleryProps) {
                 <path fill="currentColor" d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/>
               </svg>
             </button>
-            <span id="select-count">0 {t('selected')}</span>
+            <span id="select-count">{count(props.lang || 'en', 0, 'selected')}</span>
             <button id="select-all" class="toolbar-btn-text" type="button">{t('Select all')}</button>
             <button id="select-download" class="toolbar-btn" type="button" aria-label={t('Download selected')}>
               <svg viewBox="0 0 24 24" aria-hidden="true">

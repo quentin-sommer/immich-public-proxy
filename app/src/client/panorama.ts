@@ -7,6 +7,7 @@
 // app/scripts/vendor-panorama.mjs) and loaded when the first panorama slide
 // opens, so galleries without a panorama never fetch it.
 
+import { translate } from '../shared/locale.js'
 import { state } from './state.js'
 import { ICON_PLANET, ICON_SPIN } from './icons.js'
 import { createPlanet, Planet } from './planet.js'
@@ -52,7 +53,7 @@ interface View {
 // Set on the PhotoSwipe element while a 360 view is up, so CSS can show the arrows
 const PANORAMA_CLASS = 'pswp--panorama'
 // Degrees per second
-const SPIN_LEVELS: Array<[string, number]> = [['Off', 0], ['Slow', 2], ['Medium', 6], ['Fast', 14]]
+const SPIN_LEVELS: Array<['Off' | 'Slow' | 'Medium' | 'Fast', number]> = [['Off', 0], ['Slow', 2], ['Medium', 6], ['Fast', 14]]
 // The view resumes its spin after this long without input
 const IDLE_MS = 4000
 
@@ -291,11 +292,13 @@ export function registerPanorama (lightbox: LightboxInstance): void {
 
     // The speed is the one state an icon can't show, so this button keeps a word
     registerButton(pswp, 'spin-button', ICON_SPIN + '<span class="ipp-spin__speed"></span>', el => {
-      const [label, speed] = SPIN_LEVELS[spinLevel]
+      const [level, speed] = SPIN_LEVELS[spinLevel]
+      const t = translate(document.documentElement.lang)
+      const label = t(level)
       const word = el.querySelector('.ipp-spin__speed')
       if (word) word.textContent = label
       el.classList.toggle('ipp-spin--off', !speed)
-      describe(el, 'Spin speed: ' + label)
+      describe(el, t('Spin speed') + (document.documentElement.lang === 'fr' ? ' : ' : ': ') + label)
     }, () => {
       spinLevel = (spinLevel + 1) % SPIN_LEVELS.length
       // A new speed must show at once, also just after a drag
@@ -307,7 +310,7 @@ export function registerPanorama (lightbox: LightboxInstance): void {
       if (planetUnsupported) el.hidden = true
       el.classList.toggle('ipp-planet--on', shown)
       el.setAttribute('aria-pressed', String(shown))
-      describe(el, shown ? 'Back to the 360 view' : 'Little planet view')
+      describe(el, translate(document.documentElement.lang)(shown ? 'Back to the 360 view' : 'Little planet view'))
     }, () => view?.togglePlanet())
 
     // A lazy album item's detail can arrive after its slide became the current one

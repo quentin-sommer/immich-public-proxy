@@ -6,6 +6,7 @@
 
 import { state, SIDEBAR_STORAGE_KEY } from './state.js'
 import { ICON_INFO, ICON_CLOSE, ICON_IMAGE, ICON_CALENDAR, ICON_CAMERA, ICON_IRIS, ICON_MAP } from './icons.js'
+import { translate } from '../shared/locale.js'
 import type { GalleryItem, GalleryExif } from '../shared/types.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,7 +38,7 @@ export function registerSidebar (lightbox: LightboxInstance) {
       appendTo: 'root',
       onInit: (el: HTMLElement, pswp: PswpInstance) => {
         el.classList.add('ipp-sidebar')
-        el.setAttribute('aria-label', 'Photo information')
+        el.setAttribute('aria-label', translate(document.documentElement.lang)('Photo information'))
         const renderSidebar = () => renderContents(el, state.items[pswp.currIndex])
         renderSidebar()
         pswp.on('change', renderSidebar)
@@ -54,7 +55,7 @@ export function registerSidebar (lightbox: LightboxInstance) {
       name: 'sidebar-toggle',
       order: 7,
       isButton: true,
-      ariaLabel: 'Info',
+      ariaLabel: translate(document.documentElement.lang)('Info'),
       html: ICON_INFO,
       onInit: (el: HTMLElement, pswp: PswpInstance) => {
         el.addEventListener('click', () => toggleSidebar(pswp))
@@ -153,7 +154,7 @@ function renderContents (root: HTMLElement, item: GalleryItem | undefined) {
   if (!showDescription && noExifShown) {
     const empty = document.createElement('p')
     empty.className = 'ipp-sidebar-empty'
-    empty.textContent = 'No metadata available'
+    empty.textContent = translate(document.documentElement.lang)('No metadata available')
     root.appendChild(empty)
   }
 }
@@ -164,7 +165,7 @@ function renderHeader (): HTMLElement {
   const close = document.createElement('button')
   close.type = 'button'
   close.className = 'ipp-sidebar-close'
-  close.setAttribute('aria-label', 'Close info')
+  close.setAttribute('aria-label', translate(document.documentElement.lang)('Close info'))
   close.innerHTML = ICON_CLOSE
   close.addEventListener('click', () => {
     if (state.lightbox && state.lightbox.pswp) setSidebarOpen(state.lightbox.pswp, false)
@@ -172,7 +173,7 @@ function renderHeader (): HTMLElement {
   header.appendChild(close)
   const title = document.createElement('span')
   title.className = 'ipp-sidebar-title'
-  title.textContent = 'Info'
+  title.textContent = translate(document.documentElement.lang)('Info')
   header.appendChild(title)
   return header
 }
@@ -194,7 +195,7 @@ function renderDescription (description: string): HTMLElement {
 function renderDetailRows (exif: GalleryExif, item: GalleryItem): HTMLElement[] {
   const heading = document.createElement('h3')
   heading.className = 'ipp-sidebar-heading'
-  heading.textContent = 'Details'
+  heading.textContent = translate(document.documentElement.lang)('Details')
 
   const rows: HTMLElement[] = [heading]
 
@@ -220,11 +221,12 @@ function renderDateRow (iso: string, timeZone?: string, localDateTime?: string):
   // photographer's wall-clock (localDateTime) rather than converting the
   // instant into the viewer's timezone - keeping the sidebar consistent with
   // the date-group headers, which bucket by the same wall-clock.
+  const lang = document.documentElement.lang || undefined
   const formatted = timeZone
-    ? formatDate(iso, timeZone)
+    ? formatDate(iso, timeZone, lang)
     : localDateTime
-      ? formatWallClock(localDateTime)
-      : formatDate(iso)
+      ? formatWallClock(localDateTime, lang)
+      : formatDate(iso, undefined, lang)
   const date = document.createElement('p')
   date.className = 'ipp-sidebar-date-primary'
   date.textContent = formatted.date
@@ -344,7 +346,7 @@ function renderLocation (exif: GalleryExif): HTMLElement {
       link.target = '_blank'
       // noreferrer suppresses the Referer header so the share URL doesn't end up in the map provider's webserver logs
       link.rel = 'noopener noreferrer'
-      link.textContent = 'Open in OpenStreetMap'
+      link.textContent = translate(document.documentElement.lang)('Open in OpenStreetMap')
       body.appendChild(link)
     }
   }

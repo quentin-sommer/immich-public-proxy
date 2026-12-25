@@ -34,8 +34,8 @@ const submitScript = (unlockUrl: string) => `
       } else if (res.status === 429) {
         const minutes = Math.max(1, Math.ceil(Number(res.headers.get('Retry-After')) / 60)) || 10
         showMessage(document.documentElement.lang === 'fr' ? 'Trop de tentatives. Réessayez dans ' + minutes + ' min.' : 'Too many wrong passwords. Try again in ' + minutes + (minutes === 1 ? ' minute.' : ' minutes.'))
-      }
-    } catch (e) { }
+      } else throw Error()
+    } catch (e) { showMessage(document.documentElement.lang === 'fr' ? 'Connexion impossible. Veuillez réessayer.' : 'Could not connect. Please retry.') }
   }
 
   document.getElementById('unlock')

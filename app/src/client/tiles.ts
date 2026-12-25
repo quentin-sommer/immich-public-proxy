@@ -5,6 +5,7 @@
 // @ts-expect-error - browser-only ESM URL
 import { thumbHashToDataURL } from '../../thumbhash/thumbhash.js'
 
+import { translate } from '../shared/locale.js'
 import { state, LONG_PRESS_MS } from './state.js'
 import { CHECK_SVG, ICON_MOTION_BADGE } from './icons.js'
 import { enterSelectMode, toggleSelection } from './selection.js'
@@ -51,6 +52,7 @@ export function createTile (index: number): HTMLAnchorElement {
   const l = state.layout[index]
   const a = document.createElement('a')
   a.dataset.index = String(index)
+  a.setAttribute('aria-label', translate(document.documentElement.lang)(item.type === 'VIDEO' ? 'Open video' : 'Open photo') + ' ' + (index + 1))
   if (item.type !== 'VIDEO') a.href = item.previewUrl
   a.style.left = l.left + 'px'
   a.style.top = l.top + 'px'

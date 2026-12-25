@@ -1,13 +1,10 @@
 const french = {
   'Source code': 'Code source',
   Gallery: 'Galerie',
-  item: 'élément',
-  items: 'éléments',
   'available until': 'disponible jusqu’au',
   'Add photos': 'Ajouter des photos',
   'Download all': 'Tout télécharger',
   'Exit selection mode': 'Quitter la sélection',
-  selected: 'sélectionné(s)',
   'Select all': 'Tout sélectionner',
   'Deselect all': 'Tout désélectionner',
   'Download selected': 'Télécharger la sélection',
@@ -32,10 +29,43 @@ const french = {
   'Too many requests': 'Trop de requêtes',
   'Next image': 'Image suivante',
   'Previous image': 'Image précédente',
-  'Zoom in/out': 'Zoom avant/arrière'
+  'Zoom in/out': 'Zoom avant/arrière',
+  'You can no longer comment here': 'Vous ne pouvez plus commenter ici',
+  'This photo is no longer shared': 'Cette photo n’est plus partagée',
+  'Open photo': 'Ouvrir la photo',
+  'Open video': 'Ouvrir la vidéo',
+  Undated: 'Sans date',
+  Fullscreen: 'Plein écran',
+  'Exit fullscreen': 'Quitter le plein écran',
+  'Play motion photos': 'Lire les photos animées',
+  'Stop playing motion photos': 'Arrêter les photos animées',
+  Info: 'Infos',
+  'Photo information': 'Informations sur la photo',
+  'Close info': 'Fermer les infos',
+  'No metadata available': 'Aucune information disponible',
+  Details: 'Détails',
+  'Open in OpenStreetMap': 'Ouvrir dans OpenStreetMap',
+  'Spin speed': 'Vitesse de rotation',
+  Off: 'Arrêt',
+  Slow: 'Lente',
+  Medium: 'Moyenne',
+  Fast: 'Rapide',
+  'Back to the 360 view': 'Retour à la vue à 360°',
+  'Little planet view': 'Vue petite planète'
+}
+const counted = {
+  item: { en: ['item', 'items'], fr: ['élément', 'éléments'] },
+  selected: { en: ['selected', 'selected'], fr: ['sélectionné', 'sélectionnés'] }
 }
 export function translate (lang: string) {
   return (key: keyof typeof french) => lang === 'fr' ? french[key] : key
+}
+
+/** "3 items", with the plural rule of the language: French writes "0 élément". */
+export function count (lang: string, n: number, noun: keyof typeof counted) {
+  const locale = lang === 'fr' ? 'fr' : 'en'
+  const [one, other] = counted[noun][locale]
+  return n + ' ' + (new Intl.PluralRules(locale).select(n) === 'one' ? one : other)
 }
 
 export function language (header = '') {

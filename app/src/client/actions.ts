@@ -70,15 +70,18 @@ async function prepare (items: GalleryItem[], owner: HTMLButtonElement) {
 function thread (root: HTMLElement, url: string, signal: AbortSignal) {
   const dialog = node('dialog')
   dialog.className = 'gallery-sheet'
+  dialog.setAttribute('aria-label', tr('Comments'))
   const list = node('section')
   const status = node('small')
   status.setAttribute('role', 'status')
   const name = node('input')
   name.placeholder = tr('Nickname (optional)')
+  name.setAttribute('aria-label', tr('Nickname (optional)'))
   name.maxLength = 32
   try { name.value = localStorage.getItem('nickname') || '' } catch {}
   const draft = node('textarea')
   draft.placeholder = tr('Your comment')
+  draft.setAttribute('aria-label', tr('Your comment'))
   const count = node('small', '0 / 120')
   const length = () => Array.from(new Intl.Segmenter().segment(draft.value.trim())).length
   let submission = ''
@@ -110,7 +113,13 @@ function thread (root: HTMLElement, url: string, signal: AbortSignal) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       })
-      if (!response.ok) throw Error(response.status === 429 ? tr('Too many requests') : tr('Please retry'))
+      if (!response.ok) {
+        throw Error(tr(response.status === 429
+          ? 'Too many requests'
+          : response.status === 403
+            ? 'You can no longer comment here'
+            : response.status === 404 ? 'This photo is no longer shared' : 'Please retry'))
+      }
       const rows: Post[] = await response.json()
       if (signal.aborted) return
       status.textContent = ''

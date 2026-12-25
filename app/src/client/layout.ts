@@ -14,6 +14,7 @@ import {
   type HeaderEntry,
   type GroupSpec
 } from './state.js'
+import { translate } from '../shared/locale.js'
 import type { GroupByDateMode } from '../shared/types.js'
 
 export interface LayoutResult {
@@ -92,7 +93,7 @@ function groupItemsByDate (mode: GroupByDateMode): GroupSpec[] {
 }
 
 function dateLabel (key: string, mode: GroupByDateMode): string {
-  if (key === 'undated') return 'Undated'
+  if (key === 'undated') return translate(typeof document === 'undefined' ? 'en' : document.documentElement.lang)('Undated')
   const parts = key.split('-')
   const y = Number(parts[0])
   const m = Number(parts[1])
