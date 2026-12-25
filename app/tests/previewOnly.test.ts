@@ -4,9 +4,19 @@ import { resolveDownloadEndpoint, resolveImageEndpoint } from '../src/gallery/si
 import { ImageSize } from '../src/types'
 
 afterEach(() => { vi.unstubAllEnvs() })
-it('never selects original endpoints in preview-only mode', () => {
+it('sends a stored GIF in preview-only mode only when the share allows downloads', () => {
   vi.stubEnv('PREVIEW_ONLY', '1')
-  for (const mime of ['image/jpeg', 'image/gif', 'image/png', 'video/mp4']) {
+  const gif = { originalMimeType: 'image/gif', type: AssetType.image } as Asset
+  expect(resolveImageEndpoint(ImageSize.preview, gif)).toMatchObject({ subpath: '/original', attachment: false })
+  expect(resolveImageEndpoint(ImageSize.thumbnail, gif).subpath).toBe('/thumbnail')
+  expect(resolveDownloadEndpoint(gif, true)).toMatchObject({ subpath: '/original', attachment: true })
+  expect(resolveImageEndpoint(ImageSize.preview, gif, false).subpath).toBe('/thumbnail')
+  expect(resolveDownloadEndpoint(gif, false).subpath).toBe('/thumbnail')
+})
+
+it('never selects original endpoints for other files in preview-only mode', () => {
+  vi.stubEnv('PREVIEW_ONLY', '1')
+  for (const mime of ['image/jpeg', 'image/png', 'video/mp4']) {
     const video = mime.startsWith('video/')
     const asset = { originalMimeType: mime, type: video ? AssetType.video : AssetType.image } as Asset
     for (const size of Object.values(ImageSize)) {

@@ -55,13 +55,15 @@ export async function assetBuffer (req: IncomingShareRequest, res: Response, ass
     // Album "grid" items arrive without originalMimeType. The fullsize tier
     // needs it to pick /original (web formats) vs ?size=fullsize (RAW/HEIF), so
     // fetch the asset detail on demand (cached) before resolving.
-    if (requested === ImageSize.fullsize && process.env.PREVIEW_ONLY !== '1' && !asset.originalMimeType) {
+    // Preview-only mode needs it to tell a GIF from a still image.
+    const gifCheck = process.env.PREVIEW_ONLY === '1' && requested !== ImageSize.thumbnail && share.allowDownload !== false
+    if ((gifCheck || (requested === ImageSize.fullsize && process.env.PREVIEW_ONLY !== '1')) && !asset.originalMimeType) {
       const detail = await fetchAssetDetail(asset)
       if (detail?.originalMimeType) asset = { ...asset, originalMimeType: detail.originalMimeType }
     }
     const endpoint = requested === ImageSize.original
       ? resolveDownloadEndpoint(asset, share.allowDownload !== false)
-      : resolveImageEndpoint(requested, asset)
+      : resolveImageEndpoint(requested, asset, share.allowDownload !== false)
     subpath = endpoint.subpath
     sizeQueryParam = endpoint.sizeQueryParam
     attachment = endpoint.attachment

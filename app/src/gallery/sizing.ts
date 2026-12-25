@@ -116,7 +116,7 @@ function ceiling (requested: ImageSize): ImageSize {
  * from `/original` for inline display stay inline, while a gif *download* from
  * the same endpoint gets the attachment header.
  */
-export function resolveImageEndpoint (requested: ImageSize, asset: Asset): ImageEndpoint {
+export function resolveImageEndpoint (requested: ImageSize, asset: Asset, immichAllowsOriginal = true): ImageEndpoint {
   const attachment = requested === ImageSize.original
   // Thumbnail is the grid poster: served as-is, never clamped (a video/gif
   // thumbnail must stay a small still, not get promoted to the original file).
@@ -125,6 +125,8 @@ export function resolveImageEndpoint (requested: ImageSize, asset: Asset): Image
   }
   if (process.env.PREVIEW_ONLY === '1') {
     if (isVideoAsset(asset)) return { subpath: '/video/playback', attachment, servedSize: ImageSize.original }
+    // A GIF's preview is a still frame, so the stored file is sent, with whatever text it embeds.
+    if (asset.originalMimeType === 'image/gif' && immichAllowsOriginal) return endpointFor(ImageSize.original, asset, attachment)
     return endpointFor(ImageSize.preview, asset, attachment)
   }
   // gif/video have no usable preview or fullsize (a static frame), so they are
@@ -147,7 +149,7 @@ export function resolveDownloadEndpoint (asset: Asset, immichAllowsOriginalDownl
   if (!immichAllowsOriginalDownload && isVideoAsset(asset)) {
     return { subpath: '/video/playback', attachment: true, servedSize: ImageSize.original }
   }
-  return resolveImageEndpoint(ImageSize.original, asset)
+  return resolveImageEndpoint(ImageSize.original, asset, immichAllowsOriginalDownload)
 }
 
 /**

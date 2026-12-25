@@ -6,7 +6,7 @@ Build with Node 24. Use npm ci, npm run build, npm run lint and npm test from th
 
 | Environment variable | Purpose |
 | --- | --- |
-| PREVIEW_ONLY=1 | Select previews for still images and playback for videos, even in archives. Animated images may be static. Immich can still serve an original video from playback while conversion is pending. |
+| PREVIEW_ONLY=1 | Select previews for still images and playback for videos, even in archives. A GIF is sent as stored, with any comment or XMP text it embeds, when the share allows downloads. In an album archive it stays a still image. Immich can still serve an original video from playback while conversion is pending. |
 | PRIVATE_LOGS=1 | Suppress application log details that may contain share keys. Protect reverse proxy logs separately. |
 | PUBLIC_BASE_URL | HTTPS gallery origin, required with discussions |
 | COMMUNITY_DB | SQLite filename in a writable persistent directory. Leave unset to disable discussions and statistics. |
