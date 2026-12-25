@@ -1,3 +1,4 @@
+import { mimeToExt } from '../shared/mime'
 import { Asset, getConfigOption, sanitize, SharedLink } from '@ipp/core'
 import { createHash } from 'crypto'
 import { ImageSize } from '../types'
@@ -66,34 +67,6 @@ export function positionStem ({ shareKey, position, count }: AssetPosition): str
   const prefix = createHash('sha256').update(shareKey).digest('hex').slice(0, 8)
   const digits = Math.max(MIN_POSITION_DIGITS, String(count).length)
   return prefix + '_' + String(position).padStart(digits, '0')
-}
-
-/**
- * Map a MIME type to a file extension (including the dot), case-insensitively.
- * Returns '' for unknown types; obscure RAW types fall through to '' so
- * the original filename (which usually has the correct extension) is
- * preserved by `withMimeExtension`.
- */
-function mimeToExt (mime: string | undefined): string {
-  if (!mime) return ''
-  const map: Record<string, string> = {
-    'image/jpeg': '.jpg',
-    'image/png': '.png',
-    'image/webp': '.webp',
-    'image/gif': '.gif',
-    'image/heic': '.heic',
-    'image/heif': '.heif',
-    'image/avif': '.avif',
-    'image/tiff': '.tiff',
-    'image/svg+xml': '.svg',
-    'image/x-adobe-dng': '.dng',
-    'video/mp4': '.mp4',
-    'video/quicktime': '.mov',
-    'video/webm': '.webm',
-    'video/x-msvideo': '.avi',
-    'video/x-matroska': '.mkv'
-  }
-  return map[mime.toLowerCase()] || ''
 }
 
 /**

@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import { language } from './shared/locale'
 import express, { Request, Response } from 'express'
-import { isId, isKey, KeyType, decodeCookie, asyncHandler, SharedLink } from '@ipp/core'
+import { abortOnClose, isId, isKey, KeyType, decodeCookie, asyncHandler, SharedLink } from '@ipp/core'
 import { fetchShareByKey } from './immich'
 
 function reject (res: Response, code: number) { res.sendStatus(code) }
@@ -36,6 +37,14 @@ export function openStore (file: string) {
       id TEXT PRIMARY KEY, link TEXT REFERENCES links ON DELETE CASCADE, photo TEXT,
       author TEXT, nickname TEXT, created INTEGER, kind TEXT, body TEXT
     );
+    CREATE TABLE IF NOT EXISTS deleted_submissions(
+      id TEXT PRIMARY KEY, link TEXT REFERENCES links ON DELETE CASCADE
+    );
+    CREATE TRIGGER IF NOT EXISTS remember_submission AFTER DELETE ON posts
+      WHEN OLD.kind='comment' AND length(OLD.id)=64
+      BEGIN
+        INSERT OR IGNORE INTO deleted_submissions SELECT OLD.id,id FROM links WHERE id=OLD.link;
+      END;
     CREATE UNIQUE INDEX IF NOT EXISTS one_reaction ON posts(link,photo,author) WHERE kind='reaction';
     CREATE INDEX IF NOT EXISTS thread ON posts(link,photo,created);
     CREATE TABLE IF NOT EXISTS blocked(author TEXT PRIMARY KEY, created INTEGER);
@@ -97,7 +106,15 @@ export function registerCommunity (app: express.Express, db: DatabaseSync, origi
     const { key, id } = req.params
     if (!isKey(key) || !isId(id)) return reject(res, 404)
     // Bypass the gallery cache, even on reads. Removed photos lose their threads immediately.
-    const result = await fetchShareByKey(key, req.password, KeyType.key)
+    const signal = abortOnClose(res)
+    const { bucket } = req.query
+    if (bucket !== undefined && (typeof bucket !== 'string' || !/^\d{4}-\d{2}-\d{2}(T[0-9:.+-]+Z?)?$/.test(bucket))) return reject(res, 400)
+    let result = await fetchShareByKey(key, req.password, KeyType.key, signal, bucket)
+    // A capture-date correction can move a shared photo while the gallery is open.
+    if (bucket && !signal.aborted && result.link?.album && !result.link.assets.some(a => a.id === id)) {
+      result = await fetchShareByKey(key, req.password, KeyType.key, signal)
+    }
+    if (signal.aborted) return
     const link = result.link
     if (!result.valid || result.passwordRequired || !link?.id || !link.assets.some(a => a.id === id)) {
       event(db, req, 'denied')
@@ -111,15 +128,18 @@ export function registerCommunity (app: express.Express, db: DatabaseSync, origi
         event(db, req, 'blocked')
         return reject(res, 403)
       }
-      const { kind, text, nickname = '', post } = req.body || {}
+      const { kind, text, nickname = '', post, submission } = req.body || {}
       if (nickname !== '' && !validText(nickname, 32)) return reject(res, 400)
       if (kind === 'delete') {
         if (typeof post !== 'string') return reject(res, 400)
         db.prepare('DELETE FROM posts WHERE id=? AND link=? AND photo=? AND author=?').run(post, link.id, id, author)
       } else {
         if (kind === 'reaction' ? !reactions.includes(text) : kind !== 'comment' || !validText(text, 120)) return reject(res, 400)
-        db.prepare('INSERT OR REPLACE INTO posts VALUES(?,?,?,?,?,?,?,?)')
-          .run(randomUUID(), link.id, id, author, nickname.trim(), Date.now(), kind, text.trim())
+        if (submission !== undefined && (typeof submission !== 'string' || !isId(submission))) return reject(res, 400)
+        const retry = kind === 'comment' && submission
+        const postId = retry ? digest(JSON.stringify([link.id, id, author, submission])) : randomUUID()
+        db.prepare('INSERT OR ' + (retry ? 'IGNORE' : 'REPLACE') + ' INTO posts SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM deleted_submissions WHERE id=?)')
+          .run(postId, link.id, id, author, nickname.trim(), Date.now(), kind, text.trim(), postId)
       }
       event(db, req, kind)
     }
@@ -141,13 +161,18 @@ export function administration (db: DatabaseSync, origin: string) {
     next()
   })
   admin.get('/', (req, res) => {
-    const lang = req.acceptsLanguages('en', 'fr') || 'en'
+    const lang = language(req.get('accept-language'))
     res.send('<!doctype html><html lang="' + lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Gallery</title><link rel="stylesheet" href="/admin.css"><main></main><script src="/admin.js"></script></html>')
   })
   admin.get('/admin.js', (_req, res) => res.sendFile('admin.js', { root: 'public' }))
   admin.get('/admin.css', (_req, res) => res.sendFile('admin.css', { root: 'public' }))
   admin.get('/data', (_req, res) => {
     res.json({
+      albums: db.prepare(`WITH visible AS (
+        SELECT * FROM links WHERE album IS NOT NULL AND removed IS NULL AND id NOT IN (SELECT link FROM missing_links)
+      ) SELECT album, SUM(visits) visits, SUM(files) files, SUM(archives) archives, MAX(lastSeen) lastSeen,
+        (SELECT COUNT(DISTINCT author) FROM visitors JOIN visible v ON v.id=link WHERE v.album=a.album) browsers
+        FROM visible a GROUP BY album HAVING COUNT(*)>1 ORDER BY lastSeen DESC`).all(),
       links: db.prepare(`SELECT links.*, EXISTS(SELECT 1 FROM missing_links WHERE link=links.id) AS missing,
         (SELECT count(*) FROM visitors WHERE link=links.id) AS browsers FROM links ORDER BY lastSeen DESC`).all(),
       posts: db.prepare('SELECT * FROM posts ORDER BY created DESC').all(),
@@ -178,7 +203,9 @@ export function administration (db: DatabaseSync, origin: string) {
       case 'block': db.prepare('INSERT OR IGNORE INTO blocked VALUES(?,?)').run(id, Date.now()); break
       case 'unblock': db.prepare('DELETE FROM blocked WHERE author=?').run(id); break
       case 'delete': db.prepare('DELETE FROM posts WHERE id=?').run(id); break
-      case 'archive': db.prepare('UPDATE links SET removed=? WHERE id=? AND removed IS NULL').run(Date.now(), id); break
+      case 'archive':
+        if (!db.prepare('UPDATE links SET removed=? WHERE id=? AND removed IS NULL AND id IN (SELECT link FROM missing_links)').run(Date.now(), id).changes) return reject(res, 409)
+        break
       case 'restore': db.prepare('UPDATE links SET removed=NULL WHERE id=?').run(id); break
       default: return reject(res, 400)
     }

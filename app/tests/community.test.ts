@@ -51,10 +51,18 @@ it('isolates threads, authors and the moderation listener', async () => {
     expect((await fetch(privateUrl + '/data')).status).toBe(200)
     expect((await write({}, cookie, 'https://other.example.com')).status).toBe(403)
     expect((await write({ kind: 'comment', text: 'x'.repeat(121) })).status).toBe(400)
-    const rows = await (await write({ kind: 'comment', text: 'hello' })).json()
+    const comment = { kind: 'comment', text: 'hello', submission: photo }
+    const rows = await (await write(comment)).json()
+    expect(await (await write(comment)).json()).toEqual(rows)
     expect(rows[0].mine).toBe(1)
     expect(rows[0].author).toBeUndefined()
     expect(await (await fetch(endpoint('second'))).json()).toEqual([])
+    const archive = () => fetch(privateUrl + '/moderate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://127.0.0.1' },
+      body: JSON.stringify({ action: 'archive', id: 'first' })
+    })
+    expect((await archive()).status).toBe(409)
     db.prepare('INSERT INTO missing_links VALUES(?)').run('first')
     const snapshot = await (await fetch(privateUrl + '/data')).json()
     expect(snapshot.links).toEqual(expect.arrayContaining([
@@ -62,10 +70,12 @@ it('isolates threads, authors and the moderation listener', async () => {
       expect.objectContaining({ id: 'second', missing: 0, removed: null })
     ]))
     expect(snapshot.posts).toHaveLength(1)
-    db.exec('DELETE FROM missing_links')
+    expect((await archive()).status).toBe(204)
+    db.exec('DELETE FROM missing_links; UPDATE links SET removed=NULL')
     const del = { kind: 'delete', post: rows[0].id }
     expect(await (await write(del, '')).json()).toHaveLength(1)
     expect(await (await write(del)).json()).toHaveLength(0)
+    expect(await (await write(comment)).json()).toEqual([])
     for (const text of ['❤️', '👍']) expect(await (await write({ kind: 'reaction', text })).json()).toHaveLength(1)
     vi.mocked(fetchShareByKey).mockResolvedValue({ valid: false })
     expect((await fetch(endpoint('first'))).status).toBe(404)

@@ -40,14 +40,14 @@ export function title (share: SharedLink): string {
  * is `{ valid: false }`; a 401 for anything other than a bad key is
  * `passwordRequired`.
  */
-export async function fetchSharedLink (key: string, keyType: KeyType = KeyType.key, password?: string): Promise<SharedLinkResult> {
+export async function fetchSharedLink (key: string, keyType: KeyType = KeyType.key, password?: string, signal?: AbortSignal): Promise<SharedLinkResult> {
   const url = buildUrl(apiUrl() + '/shared-links/me', {
     [keyType]: key
   })
   const headers = await authHeaders(keyType, key, password)
   let res: Response
   try {
-    res = await fetch(url, { headers })
+    res = await fetch(url, { headers, signal })
   } catch (e) {
     // Immich is down or unreachable. The same answer as any other failed lookup.
     log('Could not reach Immich at ' + apiUrl() + ' for key ' + key + ': ' + (e instanceof Error ? e.message : String(e)))

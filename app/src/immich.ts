@@ -172,12 +172,11 @@ export function getShareByKey (key: string, password?: string, keyType: KeyType 
 
 /**
  * Underlying fetch for getShareByKey. Always hits Immich; the public
- * getShareByKey wraps this with the cache. Don't call this directly from
- * outside the module - going through getShareByKey is what gives us the
- * coalescing on cold misses.
+ * getShareByKey wraps this with the cache. Social requests need fresh membership.
+ * Gallery requests use getShareByKey to coalesce cold misses.
  */
-export async function fetchShareByKey (key: string, password?: string, keyType: KeyType = KeyType.key): Promise<SharedLinkResult> {
-  const result = await fetchSharedLink(key, keyType, password)
+export async function fetchShareByKey (key: string, password?: string, keyType: KeyType = KeyType.key, signal?: AbortSignal, bucket?: string): Promise<SharedLinkResult> {
+  const result = await fetchSharedLink(key, keyType, password, signal)
   if (!result.link) return result
   const link = result.link
 
@@ -196,7 +195,7 @@ export async function fetchShareByKey (key: string, password?: string, keyType: 
         valid: false
       }
     }
-    const albumAssets = await fetchAlbumAssets(link.album.id, keyType, key, await authHeaders(keyType, key, password))
+    const albumAssets = await fetchAlbumAssets(link.album.id, keyType, key, await authHeaders(keyType, key, password), signal, bucket)
     if (albumAssets === null) {
       // Enumeration failed upstream. Return invalid (not cached) rather
       // than caching an empty album for the next 120s on a transient blip.
@@ -268,7 +267,7 @@ export function localDateTimeFromOffset (fileCreatedAt?: string, offsetHours?: n
   return new Date(ms + (offsetHours || 0) * 3600_000).toISOString()
 }
 
-function timelineBucketToAssets (bucket: TimelineBucketAssets): Asset[] {
+function timelineBucketToAssets (bucket: TimelineBucketAssets, timeBucket: string): Asset[] {
   const assets: Asset[] = []
   const count = bucket?.id?.length || 0
   for (let i = 0; i < count; i++) {
@@ -277,6 +276,7 @@ function timelineBucketToAssets (bucket: TimelineBucketAssets): Asset[] {
     const projectionType = bucket.projectionType?.[i]
     assets.push({
       id: bucket.id[i],
+      timeBucket,
       key: '',
       keyType: KeyType.key,
       type: bucket.isImage?.[i] ? AssetType.image : AssetType.video,
@@ -325,28 +325,33 @@ export function utcBucketKey (timeBucket: string): string {
  * album. Never throws - a rejection here would surface as an unhandled
  * rejection and take the process down.
  */
-async function fetchAlbumAssets (albumId: string, keyType: KeyType, key: string, headers: Record<string, string>): Promise<Asset[] | null> {
+async function fetchAlbumAssets (albumId: string, keyType: KeyType, key: string, headers: Record<string, string>, signal?: AbortSignal, hint?: string): Promise<Asset[] | null> {
   try {
-    const bucketsRes = await fetch(buildUrl(apiUrl() + '/timeline/buckets', {
-      albumId,
-      [keyType]: key
-    }), { headers })
-    if (!bucketsRes.ok) {
-      log('Failed to list timeline buckets for album ' + albumId + ' (status ' + bucketsRes.status + ')')
-      return null
+    // A hint only narrows the search. Immich still checks the share and album on every request.
+    let buckets: Pick<TimelineBucket, 'timeBucket'>[] = []
+    if (hint) buckets.push({ timeBucket: hint })
+    else {
+      const bucketsRes = await fetch(buildUrl(apiUrl() + '/timeline/buckets', {
+        albumId,
+        [keyType]: key
+      }), { headers, signal })
+      if (!bucketsRes.ok) {
+        log('Failed to list timeline buckets for album ' + albumId + ' (status ' + bucketsRes.status + ')')
+        return null
+      }
+      buckets = await bucketsRes.json() as TimelineBucket[]
     }
-    const buckets = await bucketsRes.json() as TimelineBucket[]
     const perBucket = await Promise.all((buckets || []).map(async (bucket) => {
       const res = await fetch(buildUrl(apiUrl() + '/timeline/bucket', {
         albumId,
         timeBucket: utcBucketKey(bucket.timeBucket),
         [keyType]: key
-      }), { headers })
+      }), { headers, signal })
       if (!res.ok) {
         log('Failed to fetch timeline bucket ' + bucket.timeBucket + ' for album ' + albumId + ' (status ' + res.status + ')')
         return null
       }
-      return timelineBucketToAssets(await res.json() as TimelineBucketAssets)
+      return timelineBucketToAssets(await res.json() as TimelineBucketAssets, bucket.timeBucket)
     }))
     // If any bucket failed, treat the whole enumeration as failed.
     if (perBucket.some(b => b === null)) return null

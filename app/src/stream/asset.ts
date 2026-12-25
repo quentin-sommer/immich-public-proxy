@@ -55,7 +55,7 @@ export async function assetBuffer (req: IncomingShareRequest, res: Response, ass
     // Album "grid" items arrive without originalMimeType. The fullsize tier
     // needs it to pick /original (web formats) vs ?size=fullsize (RAW/HEIF), so
     // fetch the asset detail on demand (cached) before resolving.
-    if (requested === ImageSize.fullsize && !asset.originalMimeType) {
+    if (requested === ImageSize.fullsize && process.env.PREVIEW_ONLY !== '1' && !asset.originalMimeType) {
       const detail = await fetchAssetDetail(asset)
       if (detail?.originalMimeType) asset = { ...asset, originalMimeType: detail.originalMimeType }
     }

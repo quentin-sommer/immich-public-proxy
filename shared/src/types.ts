@@ -47,6 +47,7 @@ export enum AlbumType {
 }
 
 export interface Asset {
+  timeBucket?: string;
   id: string;
   key: string;
   keyType: KeyType;

@@ -83,6 +83,7 @@ export async function gallery (res: Response, share: SharedLink, openItem?: numb
 
     return {
       id: asset.id,
+      timeBucket: asset.timeBucket,
       type: asset.type,
       previewUrl,
       fullUrl,

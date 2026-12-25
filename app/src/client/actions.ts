@@ -1,3 +1,4 @@
+import { mimeToExt } from '../shared/mime.js'
 import { state } from './state.js'
 import { translate } from '../shared/locale.js'
 import type { GalleryItem } from '../shared/types.js'
@@ -14,6 +15,7 @@ interface Post {
 const tr = translate(document.documentElement.lang)
 const node = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => {
   const el = document.createElement(tag)
+  if (tag === 'dialog') el.onkeydown = event => event.stopPropagation()
   el.textContent = text
   return el
 }
@@ -35,9 +37,9 @@ async function prepare (items: GalleryItem[], owner: HTMLButtonElement) {
     for (const item of items) {
       if (!item.downloadUrl) throw Error()
       const response = await fetch(item.downloadUrl, { redirect: 'error' })
-      const type = response.headers.get('content-type')?.split(';')[0] || ''
+      const type = response.headers.get('content-type')?.split(';')[0].trim() || ''
       const reader = response.body?.getReader()
-      if (!reader || !response.ok || !/^(image|video)\/[a-z0-9]+$/i.test(type)) throw Error()
+      if (!reader || !response.ok || !/^(image|video)\/[a-z0-9.+_-]+$/i.test(type)) throw Error()
       const parts: ArrayBuffer[] = []
       while (true) {
         const { done, value } = await reader.read()
@@ -46,7 +48,7 @@ async function prepare (items: GalleryItem[], owner: HTMLButtonElement) {
         if (remaining < 0) { await reader.cancel(); throw Error() }
         parts.push(value.slice().buffer)
       }
-      files.push(new File(parts, 'media-' + (files.length + 1) + '.' + type.split('/')[1], { type }))
+      files.push(new File(parts, 'media-' + (files.length + 1) + mimeToExt(type), { type }))
     }
     if (!navigator.canShare?.({ files }) || !owner.isConnected) throw Error()
     const sheet = node('dialog')
@@ -79,23 +81,27 @@ function thread (root: HTMLElement, url: string, signal: AbortSignal) {
   draft.placeholder = tr('Your comment')
   const count = node('small', '0 / 120')
   const length = () => Array.from(new Intl.Segmenter().segment(draft.value.trim())).length
-  draft.oninput = () => { count.textContent = length() + ' / 120' }
-  const open = button('💬', () => dialog.showModal())
+  let submission = ''
+  draft.oninput = () => { submission = ''; count.textContent = length() + ' / 120' }
+  const open = button('💬', () => { dialog.showModal(); update() })
   open.setAttribute('aria-label', tr('Comments'))
   const bar = node('div')
   root.append(bar, open)
+  const send = button(tr('Send'), () => {
+    if (!draft.value.trim() || length() > 120) { status.textContent = tr('120 characters maximum'); return }
+    submission ||= crypto.randomUUID()
+    update({ kind: 'comment', submission, text: draft.value, nickname: name.value })
+  })
   dialog.append(button(tr('Close'), () => dialog.close()), node('h2', tr('Comments')), list, name, draft, count,
-    button(tr('Send'), () => {
-      if (!draft.value.trim() || length() > 120) { status.textContent = tr('120 characters maximum'); return }
-      update({ kind: 'comment', text: draft.value, nickname: name.value })
-    }), status, node('p', tr('Visible to everyone with access. This browser remembers you. IP and browser logs expire in 30 days.')))
+    send, status, node('p', tr('Visible to everyone with access. This browser remembers you. IP and browser logs expire in 30 days.')))
   document.body.append(dialog)
   signal.addEventListener('abort', () => { dialog.close(); dialog.remove() })
-  let busy = false
   async function update (data?: Record<string, string>) {
-    if (busy || signal.aborted) return
-    busy = true
-    status.textContent = ''
+    if (send.disabled || signal.aborted) return
+    send.disabled = true
+    list.replaceChildren()
+    open.textContent = '💬'
+    status.textContent = tr('Loading…')
     try {
       const response = await fetch(url, {
         signal,
@@ -107,12 +113,13 @@ function thread (root: HTMLElement, url: string, signal: AbortSignal) {
       if (!response.ok) throw Error(response.status === 429 ? tr('Too many requests') : tr('Please retry'))
       const rows: Post[] = await response.json()
       if (signal.aborted) return
+      status.textContent = ''
       if (data?.kind === 'comment') {
+        submission = ''
         if (draft.value === data.text) { draft.value = ''; count.textContent = '0 / 120' }
         try { localStorage.setItem('nickname', name.value) } catch {}
       }
       bar.replaceChildren()
-      list.replaceChildren()
       for (const emoji of ['❤️', '😂', '😍', '😮', '😢', '👍']) {
         const matches = rows.filter(r => r.kind === 'reaction' && r.body === emoji)
         const mine = matches.find(r => r.mine)
@@ -132,10 +139,9 @@ function thread (root: HTMLElement, url: string, signal: AbortSignal) {
     } catch (err) {
       if (!signal.aborted) {
         status.textContent = (err as Error).message
-        list.replaceChildren()
         bar.replaceChildren(button(tr('Please retry'), () => update()))
       }
-    } finally { busy = false }
+    } finally { send.disabled = false }
   }
   update()
 }
@@ -162,7 +168,7 @@ export function installActions () {
     root.onpointerdown = root.onclick = e => e.stopPropagation()
     slide.element.append(root)
     const key = document.body.dataset.social
-    if (key) thread(root, '/social/' + encodeURIComponent(key) + '/' + item.id, controller.signal)
+    if (key) thread(root, '/social/' + encodeURIComponent(key) + '/' + item.id + (item.timeBucket ? '?bucket=' + encodeURIComponent(item.timeBucket) : ''), controller.signal)
     if (state.lightboxConfig.showDownload && item.downloadUrl && typeof navigator.share === 'function') {
       const share = button(tr('Share'), () => prepare([item], share))
       root.append(share)

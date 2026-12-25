@@ -1,5 +1,6 @@
 const fr = document.documentElement.lang === 'fr'
 const labels = {
+  albums: ['Totals across available shares by album', 'Totaux des partages disponibles par album'],
   links: ['Shares', 'Partages'], posts: ['Activity', 'Interactions'], blocked: ['Blocked browsers', 'Navigateurs bloqués'],
   events: ['Events', 'Événements'], block: ['Block browser', 'Bloquer ce navigateur'],
   unblock: ['Unblock', 'Débloquer'], delete: ['Delete', 'Supprimer'], restore: ['Restore', 'Restaurer'],
@@ -50,6 +51,7 @@ function render (data) {
   }
   const ids = showHidden ? hidden : visible
   renderGroups({
+    ...(!showHidden && data.albums.length && { albums: data.albums }),
     links: data.links.filter(row => ids.has(row.id)),
     posts: data.posts.filter(row => ids.has(row.link)),
     ...(!showHidden && { blocked: data.blocked })
@@ -76,7 +78,7 @@ function renderGroups (data) {
         add(line, 'strong', t(key))
         add(line, 'span', ['lastSeen', 'created', 'removed'].includes(key) ? new Date(value).toLocaleString(document.documentElement.lang) : value)
       }
-      if (group === 'links') action(card, row.removed ? 'restore' : 'archive', row.id)
+      if (group === 'links' && (row.missing || row.removed)) action(card, row.removed ? 'restore' : 'archive', row.id)
       if (group === 'posts') {
         action(card, 'delete', row.id)
         action(card, 'block', row.author)

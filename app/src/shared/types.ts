@@ -36,6 +36,7 @@ export interface GalleryExif {
 }
 
 export interface GalleryItem {
+  timeBucket?: string
   id: string
   type: 'IMAGE' | 'VIDEO'
   previewUrl: string

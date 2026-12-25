@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import 'dotenv/config'
+import { language } from './shared/locale'
 import express from 'express'
 import { resolve } from 'path'
 import {
@@ -78,7 +79,7 @@ setInvalidRequestHandler(ippInvalidRequestHandler)
 const app = express()
 applyTrustProxy(app)
 app.use((req, res, next) => {
-  res.locals.lang = req.acceptsLanguages('en', 'fr') || 'en'
+  res.locals.lang = language(req.get('accept-language'))
   res.vary('Accept-Language')
   next()
 })

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { KeyType } from '@ipp/core'
-import { getShareByKey, utcBucketKey } from '../src/immich'
+import { fetchShareByKey, getShareByKey, utcBucketKey } from '../src/immich'
 
 // 3.0-shaped responses: album `/shared-links/me` returns an empty assets[],
 // and the album's assets are enumerated from the timeline API. This exercises
@@ -83,6 +83,16 @@ describe('album timeline enumeration (Immich 3.0)', () => {
   })
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('rechecks only the requested month under the share and filters trashed photos', async () => {
+    const upstream = routeFetch(sharedLinkResponse())
+    vi.stubGlobal('fetch', upstream)
+    const signal = new AbortController().signal
+    const result = await fetchShareByKey('fresh', undefined, KeyType.key, signal, '2026-06-01')
+    expect(upstream).toHaveBeenCalledTimes(2)
+    expect(upstream).toHaveBeenLastCalledWith(expect.stringContaining('/timeline/bucket?'), expect.objectContaining({ signal }))
+    expect(result.link?.assets.map(a => a.id)).toEqual([bucketResponse.id[0], bucketResponse.id[2]])
   })
 
   it('populates grid assets from the timeline and filters trashed', async () => {
