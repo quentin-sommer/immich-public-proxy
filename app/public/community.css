@@ -1,11 +1,39 @@
-.gallery-actions,.gallery-sheet {color:white;background:#17191ff5;font:16px/1.4 system-ui;border:0;border-radius:20px}
-.gallery-actions {position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;padding:4px;max-width:96vw}
+.gallery-actions,.gallery-sheet {color:white;background:#17191ff5;font:15px/1.35 system-ui;border:0;border-radius:14px}
+.gallery-actions {position:absolute;bottom:calc(8px + env(safe-area-inset-bottom));left:calc(50% - var(--gallery-sheet,0px) / 2);transform:translateX(-50%);z-index:50;display:flex;align-items:center;padding:2px;max-width:calc(98vw - var(--gallery-sheet,0px))}
 .gallery-actions>div {display:flex;overflow:auto}
-.gallery-actions button,.gallery-sheet button {background:transparent;color:inherit;border:0;font:inherit;white-space:nowrap;min-height:44px;min-width:44px;cursor:pointer;border-radius:18px;padding:6px 10px}
+.gallery-actions button,.gallery-sheet button {background:transparent;color:inherit;border:0;font:inherit;white-space:nowrap;min-height:36px;min-width:36px;cursor:pointer;border-radius:12px;padding:4px 8px}
 .gallery-actions button[aria-pressed=true],.gallery-sheet button {background:#344463}
-.gallery-sheet {box-sizing:border-box;width:min(100%,520px);margin:auto auto 0;max-height:80dvh;padding:20px 20px calc(20px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+.gallery-actions-video {bottom:auto;top:calc(56px + env(safe-area-inset-top))}
+.gallery-sheet {box-sizing:border-box;width:min(100%,520px);margin:auto auto 0;max-height:66dvh;padding:10px 12px calc(10px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
 .gallery-sheet::backdrop {background:#0009}
-.gallery-sheet article {border-top:1px solid #ffffff30;padding:14px 0}
-.gallery-sheet small {margin:0 10px;color:#bcc8dc}
-.gallery-sheet input,.gallery-sheet textarea {display:block;padding:12px;font:inherit;background:#292e38;color:white;border:1px solid #465263;border-radius:12px;width:100%;box-sizing:border-box;margin:10px 0}
-.gallery-sheet>p {font-size:13px;color:#bcc8dc}
+.gallery-sheet[open] {display:flex;gap:8px}
+.gallery-sheet[open]>button {flex:1}
+.gallery-sheet small,.gallery-sheet p {color:#bcc8dc;font-size:12px;margin:0}
+.gallery-sheet input,.gallery-sheet textarea {padding:6px 10px;font:inherit;font-size:16px;background:#292e38;color:white;border:1px solid #465263;border-radius:10px;width:100%;box-sizing:border-box;resize:none}
+/* The photo stays undimmed around the comments */
+.gallery-thread::backdrop {background:transparent}
+.gallery-thread[open] {flex-direction:column;gap:4px;padding-top:6px}
+.gallery-thread>header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.gallery-thread>header h2 {margin:0;font-size:16px}
+.gallery-thread>header button {min-height:30px}
+.gallery-thread>div {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:1fr auto;gap:4px 6px;align-content:start}
+.gallery-thread>div>* {grid-column:1/-1}
+.gallery-thread>div>textarea {grid-column:1;grid-row:span 2}
+.gallery-thread>div>textarea~small:not([role]),.gallery-thread>div>button {grid-column:2;justify-self:center}
+.gallery-thread>div>small:empty {display:none}
+.gallery-thread article {border-top:1px solid #ffffff30;padding:5px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.gallery-thread article p {flex-basis:100%;order:1;margin-top:1px;color:inherit;font-size:inherit}
+.gallery-thread article button {margin-left:auto;min-height:24px;padding:0 8px;font-size:12px}
+.pswp__video-wrap {padding-right:var(--gallery-sheet,0px)}
+@media (max-width:640px) {.gallery-actions-video {top:calc(48px + env(safe-area-inset-top))}}
+@media (orientation:landscape) and (max-height:540px) {
+  .gallery-thread {margin:0 0 0 auto;width:min(44%,380px);height:100dvh;max-height:100dvh;border-radius:14px 0 0 14px}
+}
+/* A sideways phone with its keyboard open leaves one line: only the comment box, Send and Close remain */
+@media (max-height:160px) {
+  .gallery-thread[open] {flex-direction:row;align-items:center;gap:6px;width:min(60%,520px);padding:4px 8px;border-radius:0}
+  .gallery-thread>header {order:1}
+  .gallery-thread>header h2,.gallery-thread>div>:not(textarea,button,[role=status]) {display:none}
+  .gallery-thread>div {display:flex;align-items:center;gap:6px;overflow:visible}
+  .gallery-thread>div>textarea {flex:1;height:36px}
+}

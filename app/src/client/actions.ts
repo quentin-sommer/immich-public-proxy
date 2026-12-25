@@ -59,7 +59,8 @@ async function prepare (items: GalleryItem[], owner: HTMLButtonElement) {
       } finally { sheet.close() }
     }), button(tr('Close'), () => sheet.close()))
     document.body.append(sheet)
-    sheet.onclose = () => sheet.remove()
+    // The button was disabled while the files loaded, so the browser cannot return focus to it by itself
+    sheet.onclose = () => { sheet.remove(); owner.focus() }
     sheet.showModal()
   } catch { window.alert(tr('Use Download instead')) } finally {
     owner.disabled = false
@@ -69,8 +70,21 @@ async function prepare (items: GalleryItem[], owner: HTMLButtonElement) {
 
 function thread (root: HTMLElement, url: string, signal: AbortSignal) {
   const dialog = node('dialog')
-  dialog.className = 'gallery-sheet'
+  dialog.className = 'gallery-sheet gallery-thread'
   dialog.setAttribute('aria-label', tr('Comments'))
+  // On a phone held sideways the sheet docks to the right and the photo shrinks beside it.
+  const sideways = window.matchMedia('(orientation: landscape) and (max-height: 540px)')
+  const dock = () => {
+    const width = dialog.open && sideways.matches ? dialog.offsetWidth : 0
+    if (state.sheetWidth === width) return
+    state.sheetWidth = width
+    document.documentElement.style.setProperty('--gallery-sheet', width + 'px')
+    state.lightbox.pswp?.updateSize(true)
+  }
+  dialog.addEventListener('close', dock)
+  sideways.addEventListener('change', dock)
+  // The keyboard changes the sheet's width without changing the orientation
+  window.addEventListener('resize', dock, { signal })
   const list = node('section')
   const status = node('small')
   status.setAttribute('role', 'status')
@@ -86,7 +100,7 @@ function thread (root: HTMLElement, url: string, signal: AbortSignal) {
   const length = () => Array.from(new Intl.Segmenter().segment(draft.value.trim())).length
   let submission = ''
   draft.oninput = () => { submission = ''; count.textContent = length() + ' / 120' }
-  const open = button('💬', () => { dialog.showModal(); update() })
+  const open = button('💬', () => { dialog.showModal(); dock(); update() })
   open.setAttribute('aria-label', tr('Comments'))
   const bar = node('div')
   root.append(bar, open)
@@ -95,10 +109,20 @@ function thread (root: HTMLElement, url: string, signal: AbortSignal) {
     submission ||= crypto.randomUUID()
     update({ kind: 'comment', submission, text: draft.value, nickname: name.value })
   })
-  dialog.append(button(tr('Close'), () => dialog.close()), node('h2', tr('Comments')), list, name, draft, count,
-    send, status, node('p', tr('Visible to everyone with access. This browser remembers you. IP and browser logs expire in 30 days.')))
+  // The header stays in place while the rest scrolls, so Close is always reachable.
+  const head = node('header')
+  head.append(node('h2', tr('Comments')), button(tr('Close'), () => dialog.close()))
+  const body = node('div')
+  body.append(list, name, draft, count, send, status,
+    node('p', tr('Visible to everyone with access. This browser remembers you. IP and browser logs expire in 30 days.')))
+  dialog.append(head, body)
   document.body.append(dialog)
-  signal.addEventListener('abort', () => { dialog.close(); dialog.remove() })
+  signal.addEventListener('abort', () => {
+    sideways.removeEventListener('change', dock)
+    dialog.close()
+    dock()
+    dialog.remove()
+  })
   async function update (data?: Record<string, string>) {
     if (send.disabled || signal.aborted) return
     send.disabled = true
@@ -175,7 +199,7 @@ export function installActions () {
     if (!item) return
     controller = new AbortController()
     root = node('div')
-    root.className = 'gallery-actions'
+    root.className = item.type === 'VIDEO' ? 'gallery-actions gallery-actions-video' : 'gallery-actions'
     root.onpointerdown = root.onclick = e => e.stopPropagation()
     slide.element.append(root)
     const key = document.body.dataset.social

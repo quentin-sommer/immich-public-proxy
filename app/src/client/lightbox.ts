@@ -218,9 +218,9 @@ export function initLightbox () {
     // instead, so we leave padding alone there.
     paddingFn: () => ({
       ...basePadding,
-      right: state.sidebarOpen && window.innerWidth >= MOBILE_BREAKPOINT
+      right: state.sheetWidth + (state.sidebarOpen && window.innerWidth >= MOBILE_BREAKPOINT
         ? SIDEBAR_WIDTH + basePadding.right
-        : basePadding.right
+        : basePadding.right)
     }),
     dataSource: buildDataSource(),
     // @ts-expect-error - runtime URL resolved by Express static, see the import at the top

@@ -93,6 +93,8 @@ export const state = {
   // Info sidebar open/closed. Persisted to localStorage so the choice
   // survives navigation between slides and gallery reloads.
   sidebarOpen: false,
+  // Width the docked comments sheet takes from the slide, in pixels
+  sheetWidth: 0,
   // Base URL (`/share/meta/<key>`) for the on-demand per-asset metadata route.
   metaBase: '',
   // Re-render callbacks registered by lightbox UI elements (sidebar, caption,
