@@ -139,7 +139,7 @@ async function resolveShare (req: Request, keyType: KeyType): Promise<ShareResol
   // The password is provided from the encrypted session cookie (if set) by
   // decodeCookie. Validating the share here prevents direct URL access from
   // bypassing password protection.
-  const share = await getShareByKey(req.params.key, req.password, keyType)
+  const share = await getShareByKey(req.params.key, req.password, keyType, req.res?.locals.observeShare)
   if (!share?.valid || !share.link) {
     return { ok: false, status: 404, reason: 'Invalid share link' }
   }

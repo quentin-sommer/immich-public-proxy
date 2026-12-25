@@ -15,7 +15,15 @@ Serve the whole hostname over HTTPS, including `/social/`. Rate-limit this route
 - Events record the request IP and browser information for 30 days. By default the IP may be your proxy's. [Configure trusted proxies](docs/config/ipp-options.md#trustproxy) only if you control the forwarding chain. Backups have their own retention.
 - Refreshes count as visits. Preparing a file can count as a download even if the visitor cancels. Range requests are excluded.
 
-Expired links retain their conversations for reactivation. **Deleting a link in Immich does not erase its history here.** The stock install has no deletion feed. The dashboard can schedule a 30-day purge only for links an external job has marked missing. Never infer deletion from an expired link or an outage.
+## When a link stops working
+
+Immich can give the same answer for an expired link and a deleted one. The proxy hides the share from the main dashboard when Immich explicitly rejects its key. A successful lookup or password prompt clears that status. Outages, empty albums and inactivity do not count as rejections.
+
+**Automatic cleanup is off by default.** Set `UNAVAILABLE_DAYS=90` in `.env` for a 90-day grace period. A second explicit rejection at least 90 days after the first deletes that share's comments, reactions and statistics. The dashboard shows the earliest deletion date under **Show hidden shares**. Changing the setting applies to existing rejection dates. Set it to `0` to disable cleanup.
+
+The database stores a SHA-256 digest of the random Immich key. It cannot poll the original link. A link must work through the proxy once to be recognized, and another request must arrive after the deadline to trigger deletion. Custom slugs do not trigger cleanup. If you reactivate a link, open it through the proxy to reset the timer.
+
+**Archive** hides a conversation immediately and schedules deletion in 30 days even without another request. **Restore** cancels that manual schedule. Neither action changes Immich or deletes photos.
 
 ## Private moderation
 

@@ -87,7 +87,7 @@ export async function handleShareRequest (req: IncomingShareRequest, res: Respon
   }
 
   // Get information about the shared link via Immich API
-  const sharedLinkRes = await getShareByKey(req.key, req.password, req.keyType || KeyType.key)
+  const sharedLinkRes = await getShareByKey(req.key, req.password, req.keyType || KeyType.key, res.locals?.observeShare)
   if (!sharedLinkRes.valid) {
     // This isn't a valid request - check the console for more information
     respondToInvalidRequest(res, 404, 'Invalid request')
@@ -162,12 +162,16 @@ export async function handleShareRequest (req: IncomingShareRequest, res: Respon
  * Negative results (`valid: false`) and rejections are dropped from the
  * cache immediately so a transient Immich blip doesn't poison the cache.
  */
-export function getShareByKey (key: string, password?: string, keyType: KeyType = KeyType.key): Promise<SharedLinkResult> {
+export function getShareByKey (key: string, password?: string, keyType: KeyType = KeyType.key, observe?: (key: string, result: SharedLinkResult) => void): Promise<SharedLinkResult> {
   // JSON, as a slug can contain a colon
   const cacheKey = JSON.stringify([keyType, key, password ?? ''])
   // A `{ valid: false }` result is a truthy object, so the default eviction
   // rule wouldn't drop it - key off `.valid` explicitly.
-  return cachedPromise(shareCache, cacheKey, () => fetchShareByKey(key, password, keyType), (result) => !!result?.valid)
+  return cachedPromise(shareCache, cacheKey, async () => {
+    const result = await fetchShareByKey(key, password, keyType)
+    if (keyType === KeyType.key) observe?.(key, result)
+    return result
+  }, (result) => !!result?.valid)
 }
 
 /**

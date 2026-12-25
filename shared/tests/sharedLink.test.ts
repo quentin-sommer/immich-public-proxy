@@ -48,3 +48,16 @@ describe('isKey', () => {
     expect(isKey('', KeyType.slug)).toBe(false)
   })
 })
+
+it('distinguishes explicit key rejection from an outage or a password challenge', async () => {
+  try {
+    for (const [status, message, rejected] of [
+      [401, 'Invalid share key', true], [503, 'Invalid share key', false], [401, 'Password required', false]
+    ] as const) {
+      vi.stubGlobal('fetch', async () => Response.json({ message }, { status }))
+      expect(!!(await fetchSharedLink('example')).keyRejected).toBe(rejected)
+    }
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

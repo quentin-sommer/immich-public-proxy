@@ -112,6 +112,7 @@ export interface SharedLink {
 }
 
 export interface SharedLinkResult {
+  keyRejected?: true;
   valid: boolean;
   key?: string;
   passwordRequired?: boolean;

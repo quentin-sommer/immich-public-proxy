@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { language } from './shared/locale'
 import express, { Request, Response } from 'express'
-import { abortOnClose, isId, isKey, KeyType, decodeCookie, asyncHandler, SharedLink } from '@ipp/core'
+import { abortOnClose, isId, isKey, KeyType, decodeCookie, asyncHandler, SharedLink, SharedLinkResult } from '@ipp/core'
 import { fetchShareByKey } from './immich'
 
 function reject (res: Response, code: number) { res.sendStatus(code) }
@@ -26,6 +26,10 @@ export function openStore (file: string) {
     CREATE TABLE IF NOT EXISTS links(
       id TEXT PRIMARY KEY, album TEXT, lastSeen INTEGER, removed INTEGER,
       visits INTEGER DEFAULT 0, files INTEGER DEFAULT 0, archives INTEGER DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS link_keys(
+      link TEXT PRIMARY KEY REFERENCES links ON DELETE CASCADE,
+      digest TEXT UNIQUE NOT NULL, unavailable INTEGER
     );
     CREATE TABLE IF NOT EXISTS missing_links(
       link TEXT PRIMARY KEY REFERENCES links ON DELETE CASCADE
@@ -56,6 +60,28 @@ export function openStore (file: string) {
   return db
 }
 
+// Only fresh Immich responses count. An expired key can return the same 401 as a deleted one.
+export function observeShare (db: DatabaseSync, key: string, result: SharedLinkResult, days: number, now = Date.now()) {
+  const bytes = Buffer.from(key, key.length === 100 ? 'hex' : 'base64url')
+  if (bytes.length !== 50) return
+  const hash = createHash('sha256').update(bytes).digest('hex')
+  if (result.keyRejected) {
+    if (days > 0) {
+      db.prepare(`DELETE FROM links WHERE removed IS NULL AND id IN
+        (SELECT link FROM link_keys WHERE digest=? AND unavailable<=?)`).run(hash, now - days * 86400000)
+    }
+    db.prepare('UPDATE link_keys SET unavailable=? WHERE digest=? AND unavailable IS NULL').run(now, hash)
+  } else if (result.passwordRequired) {
+    db.prepare('UPDATE link_keys SET unavailable=NULL WHERE digest=?').run(hash)
+  } else if (result.valid && result.link?.id) {
+    const { id, album } = result.link
+    db.prepare('INSERT OR IGNORE INTO links(id,album) VALUES(?,?)').run(id, album?.id || null)
+    db.prepare(`INSERT INTO link_keys(link,digest) VALUES(?,?)
+      ON CONFLICT(link) DO UPDATE SET digest=excluded.digest, unavailable=NULL
+      WHERE digest<>excluded.digest OR unavailable IS NOT NULL`).run(id, hash)
+  }
+}
+
 export function purge (db: DatabaseSync, now: number) {
   db.prepare('DELETE FROM events WHERE created<=?').run(now - month)
   db.prepare('DELETE FROM links WHERE removed<=?').run(now - month)
@@ -76,13 +102,24 @@ function event (db: DatabaseSync, req: Request, reason: string) {
   db.prepare('INSERT INTO events VALUES(?,?,?,?)').run(Date.now(), req.ip || '', (req.get('user-agent') || '').slice(0, 256), reason)
 }
 
+function retentionDays () {
+  const days = Number(process.env.UNAVAILABLE_DAYS || 0)
+  if (!Number.isSafeInteger(days) || days < 0 || days > 36500) throw new Error('UNAVAILABLE_DAYS must be an integer from 0 to 36500')
+  return days
+}
+
 export function registerCommunity (app: express.Express, db: DatabaseSync, origin: string) {
+  const days = retentionDays()
+  const observe = (key: string, result: SharedLinkResult) => {
+    try { observeShare(db, key, result, days) } catch { console.error('Share availability update failed') }
+  }
   purge(db, Date.now())
   const timer = setInterval(() => {
     try { purge(db, Date.now()) } catch { console.error('Retention cleanup failed') }
   }, 60000)
   timer.unref()
   app.use((req, res, next) => {
+    res.locals.observeShare = observe
     res.locals.record = (link: SharedLink, kind: 'visits' | 'files' | 'archives') => {
       if (!link.id || req.method === 'HEAD' || req.headers.range) return
       const author = visitor(req, res)
@@ -115,6 +152,7 @@ export function registerCommunity (app: express.Express, db: DatabaseSync, origi
       result = await fetchShareByKey(key, req.password, KeyType.key, signal)
     }
     if (signal.aborted) return
+    observe(key, result)
     const link = result.link
     if (!result.valid || result.passwordRequired || !link?.id || !link.assets.some(a => a.id === id)) {
       event(db, req, 'denied')
@@ -151,6 +189,7 @@ export function registerCommunity (app: express.Express, db: DatabaseSync, origi
 
 // Run only on a separate, privately routed port. The operator proxy authenticates readers.
 export function administration (db: DatabaseSync, origin: string) {
+  const days = retentionDays()
   const admin = express()
   admin.disable('x-powered-by')
   admin.use(express.json({ limit: '4kb' }))
@@ -169,12 +208,15 @@ export function administration (db: DatabaseSync, origin: string) {
   admin.get('/data', (_req, res) => {
     res.json({
       albums: db.prepare(`WITH visible AS (
-        SELECT * FROM links WHERE album IS NOT NULL AND removed IS NULL AND id NOT IN (SELECT link FROM missing_links)
+        SELECT * FROM links WHERE album IS NOT NULL AND removed IS NULL AND id NOT IN (SELECT link FROM missing_links UNION SELECT link FROM link_keys WHERE unavailable IS NOT NULL)
       ) SELECT album, SUM(visits) visits, SUM(files) files, SUM(archives) archives, MAX(lastSeen) lastSeen,
         (SELECT COUNT(DISTINCT author) FROM visitors JOIN visible v ON v.id=link WHERE v.album=a.album) browsers
         FROM visible a GROUP BY album HAVING COUNT(*)>1 ORDER BY lastSeen DESC`).all(),
-      links: db.prepare(`SELECT links.*, EXISTS(SELECT 1 FROM missing_links WHERE link=links.id) AS missing,
-        (SELECT count(*) FROM visitors WHERE link=links.id) AS browsers FROM links ORDER BY lastSeen DESC`).all(),
+      links: db.prepare(`SELECT links.*, k.unavailable,
+        CASE WHEN links.removed IS NOT NULL THEN links.removed + ?
+             WHEN ? > 0 THEN k.unavailable + ? END AS cleanupAt,
+        EXISTS(SELECT 1 FROM missing_links WHERE link=links.id) AS missing,
+        (SELECT count(*) FROM visitors WHERE link=links.id) AS browsers FROM links LEFT JOIN link_keys k ON k.link=links.id ORDER BY lastSeen DESC`).all(month, days, days * 86400000),
       posts: db.prepare('SELECT * FROM posts ORDER BY created DESC').all(),
       blocked: db.prepare('SELECT * FROM blocked').all(),
       events: db.prepare(`SELECT COUNT(*) AS total,
@@ -204,7 +246,7 @@ export function administration (db: DatabaseSync, origin: string) {
       case 'unblock': db.prepare('DELETE FROM blocked WHERE author=?').run(id); break
       case 'delete': db.prepare('DELETE FROM posts WHERE id=?').run(id); break
       case 'archive':
-        if (!db.prepare('UPDATE links SET removed=? WHERE id=? AND removed IS NULL AND id IN (SELECT link FROM missing_links)').run(Date.now(), id).changes) return reject(res, 409)
+        if (!db.prepare('UPDATE links SET removed=? WHERE id=? AND removed IS NULL').run(Date.now(), id).changes) return reject(res, 409)
         break
       case 'restore': db.prepare('UPDATE links SET removed=NULL WHERE id=?').run(id); break
       default: return reject(res, 400)

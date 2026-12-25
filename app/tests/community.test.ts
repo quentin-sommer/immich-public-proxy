@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import express from 'express'
-import { administration, registerCommunity, openStore, purge, validText } from '../src/community'
+import { administration, registerCommunity, openStore, observeShare, purge, validText } from '../src/community'
 import { fetchShareByKey } from '../src/immich'
 import { KeyType } from '@ipp/core'
 
@@ -62,7 +62,10 @@ it('isolates threads, authors and the moderation listener', async () => {
       headers: { 'content-type': 'application/json', origin: 'https://127.0.0.1' },
       body: JSON.stringify({ action: 'archive', id: 'first' })
     })
+    expect((await archive()).status).toBe(204)
+    expect((await fetch(endpoint('first'))).status).toBe(404)
     expect((await archive()).status).toBe(409)
+    db.exec('UPDATE links SET removed=NULL')
     db.prepare('INSERT INTO missing_links VALUES(?)').run('first')
     const snapshot = await (await fetch(privateUrl + '/data')).json()
     expect(snapshot.links).toEqual(expect.arrayContaining([
@@ -116,4 +119,42 @@ it('summarizes the full retention window and pages only the requested event grou
     server.close()
     db.close()
   }
+})
+
+it('recognizes a returning key without storing it and requires fresh evidence to purge', () => {
+  const db = openStore(':memory:')
+  const key = Buffer.alloc(50, 17)
+  const text = key.toString('base64url')
+  const available = { valid: true, link: { id: 'link1', key: text, assets: [], keyType: KeyType.key, type: 'INDIVIDUAL', expiresAt: null } }
+  const rejected = { valid: false, keyRejected: true }
+  const day = 86400000
+  const observe = (result: import('@ipp/core').SharedLinkResult, days: number, retention = 30) => observeShare(db, text, result, retention, days * day)
+  const state = () => db.prepare('SELECT * FROM link_keys').get()
+  try {
+    observe(rejected, 1)
+    expect(state()).toBeUndefined()
+    observe(available, 2)
+    expect(JSON.stringify(state())).not.toContain(text)
+    db.exec("INSERT INTO posts(id,link,body) VALUES('post','link1','keep')")
+    observe({ valid: false }, 3)
+    expect(state()?.unavailable).toBeNull()
+    observeShare(db, key.toString('hex'), rejected, 30, 4 * day)
+    expect(state()?.unavailable).toBe(4 * day)
+    purge(db, 40 * day)
+    observe({ valid: false }, 40)
+    expect(state()?.unavailable).toBe(4 * day)
+    observe(available, 41)
+    expect(state()?.unavailable).toBeNull()
+    observe(rejected, 42)
+    observe({ valid: true, passwordRequired: true }, 73)
+    expect(state()?.unavailable).toBeNull()
+    observe(rejected, 74)
+    observe(rejected, 105, 0)
+    expect(db.prepare('SELECT body FROM posts').get()?.body).toBe('keep')
+    observe(rejected, 106, 33)
+    expect(state()).toBeDefined()
+    observe(rejected, 107, 33)
+    expect(state()).toBeUndefined()
+    expect(db.prepare('SELECT * FROM posts').get()).toBeUndefined()
+  } finally { db.close() }
 })

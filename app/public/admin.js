@@ -4,12 +4,12 @@ const labels = {
   links: ['Shares', 'Partages'], posts: ['Activity', 'Interactions'], blocked: ['Blocked browsers', 'Navigateurs bloqués'],
   events: ['Events', 'Événements'], block: ['Block browser', 'Bloquer ce navigateur'],
   unblock: ['Unblock', 'Débloquer'], delete: ['Delete', 'Supprimer'], restore: ['Restore', 'Restaurer'],
-  archive: ['Confirm permanent share deletion', 'Confirmer la suppression définitive du partage'],
-  visits: ['Visits', 'Visites'], browsers: ['Approximate visitors', 'Visiteurs approximatifs'],
-  files: ['File downloads', 'Fichiers téléchargés'], archives: ['ZIP downloads', 'Archives téléchargées'],
+  archive: ['Archive', 'Archiver'],
+  visits: ['Visits', 'Visites'], browsers: ['Browsers', 'Navigateurs'],
+  files: ['File downloads', 'Fichiers'], archives: ['ZIP downloads', 'Archives téléchargées'],
   lastSeen: ['Last activity', 'Dernière activité'], album: ['Album', 'Album'], author: ['Browser', 'Navigateur'],
   created: ['Date', 'Date'], agent: ['User agent', 'Agent utilisateur'], reason: ['Event', 'Événement'],
-  photo: ['Photo', 'Photo'], link: ['Share', 'Partage'], removed: ['Archived', 'Archivé'], nickname: ['Name', 'Pseudo'],
+  photo: ['Photo', 'Photo'], link: ['Share', 'Partage'], removed: ['Archived', 'Archivé'], unavailable: ['Unavailable since', 'Indisponible depuis'], nickname: ['Name', 'Pseudo'],
   body: ['Content', 'Contenu'], id: ['ID', 'ID'], ip: ['IP', 'IP'], kind: ['Type', 'Type']
 }
 const t = key => labels[key]?.[fr ? 1 : 0] || key
@@ -23,7 +23,10 @@ const add = (parent, tag, text) => {
 const failure = () => window.alert(fr ? 'Opération impossible' : 'Operation failed')
 function action (parent, name, id) {
   add(parent, 'button', t(name)).onclick = async () => {
-    if (!confirm(t(name) + ' ?')) return
+    const prompt = name === 'archive'
+      ? (fr ? 'Masquer les interactions et les supprimer dans 30 jours ? Le lien Immich restera inchangé.' : 'Hide discussions and erase this share’s history in 30 days? The Immich link is unchanged.')
+      : t(name) + ' ?'
+    if (!confirm(prompt)) return
     try {
       const res = await fetch('/moderate', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -36,14 +39,19 @@ function action (parent, name, id) {
 }
 let showHidden = false
 function render (data) {
-  const hidden = new Set(data.links.filter(row => row.missing || row.removed != null).map(row => row.id))
+  const hidden = new Set(data.links.filter(row => row.missing || row.unavailable != null || row.removed != null).map(row => row.id))
   const visible = new Set(data.links.filter(row => !hidden.has(row.id)).map(row => row.id))
   main.replaceChildren()
   add(main, 'h1', fr ? 'Administration des galeries' : 'Gallery administration')
+  const pending = data.links.filter(row => row.cleanupAt != null)
+  if (pending.length) {
+    const summary = fr ? 'Historique en attente de suppression' : 'Share history at risk of deletion'
+    add(main, 'p', summary + ' · ' + pending.length).className = 'warning'
+  }
   if (hidden.size) {
     const label = showHidden
       ? (fr ? 'Revenir aux partages disponibles' : 'Show available shares')
-      : (fr ? 'Voir les partages supprimés ou archivés' : 'Show deleted or archived shares')
+      : (fr ? 'Voir les partages masqués' : 'Show hidden shares')
     const toggle = add(main, 'button', label + ' (' + hidden.size + ')')
     toggle.onclick = () => { showHidden = !showHidden; render(data) }
   } else {
@@ -72,13 +80,20 @@ function renderGroups (data) {
     for (const row of rows) {
       const card = add(panel, 'article', '')
       if (group === 'links' && row.missing) add(card, 'strong', fr ? 'Supprimé dans Immich' : 'Deleted in Immich')
+      if (group === 'links' && row.cleanupAt != null) {
+        const date = new Date(row.cleanupAt).toLocaleString(document.documentElement.lang)
+        const message = row.removed != null
+          ? (fr ? 'Suppression le ' : 'Scheduled deletion on ') + date
+          : (fr ? 'L’historique sera effacé si Immich refuse à nouveau le lien à partir du ' : 'History will be deleted if Immich rejects the link again on or after ') + date
+        add(card, 'p', message).className = 'warning'
+      }
       for (const [key, value] of Object.entries(row)) {
-        if (key === 'missing' || value == null) continue
+        if (key === 'cleanupAt' || key === 'missing' || value == null) continue
         const line = add(card, 'div', '')
         add(line, 'strong', t(key))
-        add(line, 'span', ['lastSeen', 'created', 'removed'].includes(key) ? new Date(value).toLocaleString(document.documentElement.lang) : value)
+        add(line, 'span', ['lastSeen', 'created', 'removed', 'unavailable'].includes(key) ? new Date(value).toLocaleString(document.documentElement.lang) : value)
       }
-      if (group === 'links' && (row.missing || row.removed)) action(card, row.removed ? 'restore' : 'archive', row.id)
+      if (group === 'links') action(card, row.removed ? 'restore' : 'archive', row.id)
       if (group === 'posts') {
         action(card, 'delete', row.id)
         action(card, 'block', row.author)

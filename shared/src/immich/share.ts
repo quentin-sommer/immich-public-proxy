@@ -75,6 +75,7 @@ export async function fetchSharedLink (key: string, keyType: KeyType = KeyType.k
         if (jsonBody?.message === 'Invalid share key' || jsonBody?.message === 'Invalid share slug') {
           // Known invalid key/slug - treat as invalid request
           log('Invalid share key ' + key)
+          if (keyType === KeyType.key && jsonBody.message === 'Invalid share key') return { valid: false, keyRejected: true }
         } else {
           // Default: treat as password required (fail-safe)
           return {

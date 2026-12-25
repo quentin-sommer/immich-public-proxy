@@ -40,3 +40,18 @@ button{border:0;border-radius:12px;padding:12px;color:white;background:#204a62;m
 .journal footer { justify-content: space-between; font-size: 14px }
 .journal button { margin: 0; padding: 10px }
 .journal button:disabled { opacity: .45; cursor: default }
+
+.warning {
+  border-left: 3px solid #a9540b;
+  background: #fff1dd;
+  color: #783805;
+  padding: 8px 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  h1 { font-size: 22px }
+  article { padding: 12px }
+  article div { grid-template-columns: 44% minmax(0, 1fr); gap: 8px; font-size: 14px }
+}
