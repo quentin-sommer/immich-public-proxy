@@ -1,6 +1,6 @@
 # Comments and reactions
 
-To enable discussions and statistics, add this line to the [quick start](README.md#run-the-gallery) `.env` and rerun step 2.
+To enable discussions and statistics, add this line to the [quick start](README.md#run-the-gallery) `.env` and rerun step 3.
 
 ```dotenv
 COMMUNITY_DB=/data/community.sqlite

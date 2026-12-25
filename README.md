@@ -8,28 +8,23 @@ Share an album with people who don't have an Immich account. Keep Immich private
 
 You'll need Immich 3 or later, Docker Compose and an HTTPS reverse proxy on the Docker host. No Immich API key is required.
 
-1. Clone this fork and create a local configuration.
+1. Download `docker-compose.yml` from the [release assets](https://github.com/quentin-sommer/immich-public-proxy/releases) into an empty directory. The release file pins the image for that version. To test an unreleased revision, [build from source](CONTRIBUTING.md#build-the-gallery-locally).
 
-   ```sh
-   git clone https://github.com/quentin-sommer/immich-public-proxy.git
-   cd immich-public-proxy
-   cat > .env <<EOF
+2. Create a file named `.env` alongside it. Use an Immich address reachable **from the container** and a dedicated public HTTPS origin without a path or trailing slash.
+
+   ```dotenv
    IMMICH_URL=http://immich.internal:2283
    PUBLIC_BASE_URL=https://photos.example.com
-   EOF
    ```
 
-2. Edit both URLs in `.env`. Use an Immich address reachable **from the container** and a dedicated public HTTPS origin without a path or trailing slash. Start the gallery.
+3. Start the gallery and check that it can reach Immich.
 
    ```sh
-   export REVISION=$(git rev-parse HEAD)
-   docker compose up -d --build --wait
+   docker compose up -d --wait
    curl -fsS http://127.0.0.1:3000/share/healthcheck
    ```
 
-   In a new shell, run the export again before using Compose.
-
-3. Expect `ok`. Forward the entire public hostname to `127.0.0.1:3000`. Keep request paths out of logs, disable proxy caching and rate-limit requests. A share URL gives access to its contents.
+   Expect `ok`. Forward the entire public hostname to `127.0.0.1:3000`. Keep request paths out of logs, disable proxy caching and rate-limit requests. A share URL gives access to its contents.
 
 4. Create a test link in Immich. Replace its origin with your gallery origin and open it in a private window. The bare homepage returns **404** by design. Once satisfied, set **Administration → Settings → Server → External domain** in Immich to your public origin to generate these URLs automatically.
 
@@ -45,5 +40,5 @@ The proxy can remember share membership for 30 seconds. Revocation cannot recall
 
 - [Enable comments, reactions and moderation](COMMUNITY.md). Off by default.
 - [Configure the gallery](docs/config/ipp-options.md). The inline Compose settings replace the bundled config file.
-- To update a clean checkout, pull changes and rerun step 2, refreshing `REVISION`. This updates the gallery's source link. If you distribute changes, point `SOURCE_URL` at your corresponding public source.
+- To update, back up the discussion volume, replace the release Compose file in the same directory and repeat step 3. Preserve any local edits, including private admin settings.
 - [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [AGPL-3.0](LICENSE)
