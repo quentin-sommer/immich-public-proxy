@@ -152,7 +152,9 @@ function thread (root: HTMLElement, url: string, signal: AbortSignal) {
       }
     } finally { send.disabled = false }
   }
-  update()
+  // Swiping quickly through an album must not spend the visitor's request allowance.
+  const settled = setTimeout(update, 500)
+  signal.addEventListener('abort', () => clearTimeout(settled))
 }
 
 export function installActions () {
